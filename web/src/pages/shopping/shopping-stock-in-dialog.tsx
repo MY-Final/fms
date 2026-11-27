@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -67,9 +66,6 @@ export function ShoppingStockInDialog({
             <PackageCheck className="size-4 text-primary" />
             入库到资产
           </DialogTitle>
-          <DialogDescription>
-            {item ? `「${item.name}」入库后会写资产库存流水，并标记该清单项已入库。` : ""}
-          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <Field label="入库数量" required>

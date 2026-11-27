@@ -495,7 +495,6 @@ export function AssetDetailDialog({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>变更资产状态</DialogTitle>
-            <DialogDescription>状态变更会写入库存流水，并影响临期、借出等统计。</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <Select value={status} onValueChange={setStatus}>

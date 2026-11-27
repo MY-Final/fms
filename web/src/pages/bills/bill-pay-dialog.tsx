@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -83,11 +82,6 @@ export function BillPayDialog({
             <Receipt className="size-4 text-primary" />
             记录缴费
           </DialogTitle>
-          <DialogDescription>
-            {bill
-              ? `${bill.name} · 本次到期 ${formatDate(bill.nextDueDate)} · ${bill.cycle === "ONCE" ? "一次性账单" : "缴费后按周期顺延"}`
-              : ""}
-          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <FormGrid>

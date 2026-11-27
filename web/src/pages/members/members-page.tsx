@@ -35,7 +35,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -194,7 +193,6 @@ export function MembersPage() {
     <div className="grid gap-5">
       <PageHeader
         title="成员与角色"
-        description="账号可加入多个空间；角色决定操作权限和数据范围，所有者身份只由租户决定。"
         actions={
           <>
             {canInvite && tab === "invites" && (
@@ -264,6 +262,7 @@ export function MembersPage() {
                       (role) => role.roleCode === "OWNER" && member.roles.some((item) => item.roleId === role.id),
                     )
                     const isSelf = member.userId === user?.userId
+                    const canManage = !isOwner && (canMemberEdit || (canMemberDelete && !isSelf))
                     return (
                       <TableRow key={member.userId}>
                         <TableCell className="pl-4">
@@ -295,28 +294,30 @@ export function MembersPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="pr-4 text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" aria-label="成员操作">
-                                <MoreHorizontal />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {canMemberEdit && !isOwner && (
-                                <DropdownMenuItem onSelect={() => setRolesDialogMember(member)}>
-                                  <Shield /> 调整角色
-                                </DropdownMenuItem>
-                              )}
-                              {canMemberDelete && !isOwner && !isSelf && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem variant="destructive" onSelect={() => void handleRemove(member)}>
-                                    <Trash2 /> 移除成员
+                          {canManage && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon-sm" aria-label="成员操作">
+                                  <MoreHorizontal />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {canMemberEdit && !isOwner && (
+                                  <DropdownMenuItem onSelect={() => setRolesDialogMember(member)}>
+                                    <Shield /> 调整角色
                                   </DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                                )}
+                                {canMemberDelete && !isOwner && !isSelf && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem variant="destructive" onSelect={() => void handleRemove(member)}>
+                                      <Trash2 /> 移除成员
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
                         </TableCell>
                       </TableRow>
                     )
@@ -373,16 +374,6 @@ export function MembersPage() {
                       <span>{role.memberCount} 位成员</span>
                       <span>{role.permissionIds.length} 个权限点</span>
                       <span>状态 {role.status === 1 ? "启用" : "停用"}</span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {role.permissionCodes.slice(0, 8).map((code) => (
-                        <span key={code} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">
-                          {code}
-                        </span>
-                      ))}
-                      {role.permissionCodes.length > 8 && (
-                        <span className="text-[9px] text-muted-foreground">+{role.permissionCodes.length - 8}</span>
-                      )}
                     </div>
                   </div>
                 ))}
@@ -553,7 +544,6 @@ function AddMemberDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>添加成员</DialogTitle>
-          <DialogDescription>按已注册账号添加，必须至少分配一个角色；OWNER 不能被直接分配。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <Field label="账号" required>
@@ -637,9 +627,6 @@ function MemberRolesDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>调整成员角色</DialogTitle>
-          <DialogDescription>
-            {member ? `${member.nickname || member.username} · 全量覆盖角色` : ""}
-          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2 rounded-lg border border-border p-3">
           {assignable.map((role) => (
@@ -769,7 +756,6 @@ function RoleDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑角色" : "新建角色"}</DialogTitle>
-          <DialogDescription>内置角色只读；自定义角色可以全量覆盖权限点。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <FormGrid>
@@ -817,9 +803,6 @@ function RoleDialog({
                           onCheckedChange={(checked) => toggle(permission.id, Boolean(checked))}
                         />
                         <span className="truncate">{permission.permName}</span>
-                        <span className="ml-auto shrink-0 font-mono text-[9px] text-muted-foreground">
-                          {permission.permCode}
-                        </span>
                       </label>
                     ))}
                   </div>
@@ -891,7 +874,6 @@ function InviteCreateDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>创建邀请</DialogTitle>
-          <DialogDescription>邀请只能授予普通角色，OWNER 不能通过邀请获得。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <Field label="邀请角色" required>

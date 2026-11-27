@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -195,13 +194,10 @@ export function AssetFormDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑资产" : "新增资产"}</DialogTitle>
-          <DialogDescription>
-            {editing ? "资产类型创建后不可修改，数量与状态变更会写入库存流水。" : "耐用品数量固定为 1；消耗品需要维护数量、单位与预警值。"}
-          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-6">
-          <FormSection title="基本信息" description="名称与类型是资产台账的核心标识">
+          <FormSection title="基本信息">
             <FormGrid>
               <Field label="资产名称" required className="sm:col-span-2">
                 <Input
@@ -238,7 +234,7 @@ export function AssetFormDialog({
             </FormGrid>
           </FormSection>
 
-          <FormSection title="分类与位置" description="用于资产树筛选和家庭位置管理">
+          <FormSection title="分类与位置">
             <FormGrid>
               <Field label="分类">
                 <Select
@@ -287,7 +283,7 @@ export function AssetFormDialog({
             </FormGrid>
           </FormSection>
 
-          <FormSection title="库存与金额" description="金额按人民币展示，汇率类数据在订阅模块维护">
+          <FormSection title="库存与金额">
             <FormGrid cols={3}>
               <Field label="数量">
                 <Input
@@ -338,7 +334,7 @@ export function AssetFormDialog({
             </FormGrid>
           </FormSection>
 
-          <FormSection title="日期与状态" description="到期日进入临期提醒，保修日用于耐用品">
+          <FormSection title="日期与状态">
             <FormGrid cols={3}>
               <Field label="购买日期">
                 <DatePicker value={form.purchaseDate} onChange={(value) => update("purchaseDate", value)} />

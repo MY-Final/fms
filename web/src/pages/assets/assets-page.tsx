@@ -187,7 +187,6 @@ export function AssetsPage() {
     <div className="grid gap-5">
       <PageHeader
         title="资产台账"
-        description="耐用品与消耗品统一管理：库存、金额、位置、到期日与库存流水。"
         actions={
           <>
             {canTaxonomy && (

@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -146,9 +145,6 @@ export function SubscriptionPaymentDialog({
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑缴费记录" : "新增缴费记录"}</DialogTitle>
-          <DialogDescription>
-            每条记录保存独立的金额、汇率、手续费快照，不会随订阅当前汇率变化。
-          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">

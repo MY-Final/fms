@@ -18,7 +18,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -232,9 +231,6 @@ export function TaxonomyDialog({
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>分类与位置</DialogTitle>
-            <DialogDescription>
-              分类用于资产归类与统计，位置用于记录物品存放地点。存在子节点或在用资产时不能删除。
-            </DialogDescription>
           </DialogHeader>
 
           <Tabs value={mode} onValueChange={(value) => setMode(value as Mode)}>
@@ -329,9 +325,6 @@ export function TaxonomyDialog({
               {editing ? "编辑" : "新增"}
               {mode === "category" ? "分类" : "位置"}
             </DialogTitle>
-            <DialogDescription>
-              {editing ? "父级创建后不可修改，避免整棵子树路径失效。" : "可以选择父节点创建子级。"}
-            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <Field label="名称" required>

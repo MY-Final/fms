@@ -142,7 +142,6 @@ export function TasksPage() {
     <div className="grid gap-5">
       <PageHeader
         title="任务"
-        description="把待办事项集中管理，支持优先级、完成状态与到期时间。"
         actions={
           canAdd ? (
             <Button

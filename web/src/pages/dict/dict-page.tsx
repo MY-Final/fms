@@ -17,7 +17,6 @@ import { Card } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -120,7 +119,6 @@ export function DictionariesPage() {
     <div className="grid gap-5">
       <PageHeader
         title="字典管理"
-        description="租户级可运营字典：服务商、订阅分类、支付渠道和账单分类。内置项不可删除，可停用。"
         actions={
           canAdd ? (
             <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true) }}>
@@ -403,9 +401,6 @@ function DictItemDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑字典项" : "新增字典项"}</DialogTitle>
-          <DialogDescription>
-            {dictTypeLabels[dictType] ?? dictType} · 业务值创建后不可修改；留空时使用名称作为业务值。
-          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <FormGrid>

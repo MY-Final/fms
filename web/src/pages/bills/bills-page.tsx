@@ -184,7 +184,6 @@ export function BillsPage() {
     <div className="grid gap-5">
       <PageHeader
         title="周期账单"
-        description="物业、水电、房租等固定支出的到期与缴费记录；账单由家庭成员共享。"
         actions={
           canAdd ? (
             <Button size="sm" onClick={openCreate}>

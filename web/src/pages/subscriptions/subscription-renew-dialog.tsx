@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -94,13 +93,6 @@ export function SubscriptionRenewDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>续费订阅</DialogTitle>
-          <DialogDescription>
-            {subscription
-              ? `${subscription.name} · ${billingCycleLabels[subscription.billingCycle] ?? subscription.billingCycle} · 当前到期 ${subscription.endDate ?? "—"}`
-              : ""}
-            <br />
-            本次填写的金额、汇率和手续费会成为订阅新的默认值，历史缴费记录不变。
-          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">

@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -154,9 +153,6 @@ export function CalendarItemDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑" : "新建"}{form.itemType === "TASK" ? "任务" : "日程"}</DialogTitle>
-          <DialogDescription>
-            日程和任务共用同一套模型；全天日程会自动归零到 00:00，结束归到 23:59。
-          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-5">

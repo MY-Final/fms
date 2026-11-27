@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -124,11 +123,6 @@ export function ShoppingItemDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑清单项" : suggestion ? "加入补货清单" : "新增购物项"}</DialogTitle>
-          <DialogDescription>
-            {suggestion
-              ? "补货建议来自消耗品的低库存或临期资产；入库时可以回写资产库存。"
-              : "购物清单是租户共享的，家庭成员都能看到并勾选已购。"}
-          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">

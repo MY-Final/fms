@@ -56,7 +56,6 @@ export function SettingsPage() {
     <div className="grid gap-5">
       <PageHeader
         title="系统设置"
-        description="账号安全、空间信息、Resend 邮件服务与到期提醒通知。"
       />
 
       <Tabs defaultValue={defaultTab}>
@@ -352,7 +351,7 @@ function MailSettings() {
             </FormGrid>
           </FormSection>
 
-          <FormSection title="发送限额" description="限制 Resend 免费额度，修改后立即生效">
+          <FormSection title="发送限额">
             <FormGrid cols={3}>
               {[
                 ["dailyLimit", "每日全局"],

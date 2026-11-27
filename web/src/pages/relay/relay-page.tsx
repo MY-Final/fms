@@ -138,7 +138,6 @@ export function RelayPage() {
     <div className="grid gap-5">
       <PageHeader
         title="中转充值"
-        description="记录上游中转站进货充值的实付金额、到账额度与采购成本，租户共享。"
         actions={
           canAdd ? (
             <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>

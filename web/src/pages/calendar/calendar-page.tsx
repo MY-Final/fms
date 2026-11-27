@@ -159,7 +159,6 @@ export function CalendarPage() {
     <div className="grid gap-5">
       <PageHeader
         title="日程"
-        description="月历视图查看家庭日程与任务，全天事项会自动归零到当天 00:00。"
         actions={
           <>
             {canAdd && (

@@ -13,7 +13,6 @@ import { Card } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -165,7 +164,6 @@ export function NotesPage() {
     <div className="grid gap-5">
       <PageHeader
         title="记事本"
-        description="支持 Markdown、置顶与关键词搜索，适合记录家庭清单、账号说明与长期备忘。"
         actions={
           canAdd ? (
             <Button size="sm" onClick={openCreate}>
@@ -303,7 +301,6 @@ export function NotesPage() {
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{editing ? "编辑笔记" : "新建笔记"}</DialogTitle>
-            <DialogDescription>正文支持 Markdown 语法，保存后可随时修改。</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <Input

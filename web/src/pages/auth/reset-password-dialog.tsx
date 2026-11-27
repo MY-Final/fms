@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -71,9 +70,6 @@ export function ResetPasswordDialog({
             <MailCheck className="size-4 text-primary" />
             找回密码
           </DialogTitle>
-          <DialogDescription>
-            通过已验证邮箱重置密码。邮箱不存在时不会提示，避免账号被枚举。
-          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">

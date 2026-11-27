@@ -162,7 +162,6 @@ export function ShoppingPage() {
     <div className="grid gap-5">
       <PageHeader
         title="购物清单"
-        description="家庭共享的购物与补货清单；入库时会把数量写回关联资产的库存流水。"
         actions={
           canAdd ? (
             <Button size="sm" onClick={openCreate}>

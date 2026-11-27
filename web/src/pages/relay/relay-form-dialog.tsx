@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -138,9 +137,6 @@ export function RelayFormDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑充值记录" : "新增充值记录"}</DialogTitle>
-          <DialogDescription>
-            amount 是实付人民币；creditAmount 是到账额度。采购成本 = amount ÷ creditAmount，由后端返回 4 位小数。
-          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">

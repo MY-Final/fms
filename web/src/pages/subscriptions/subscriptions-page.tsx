@@ -234,7 +234,6 @@ export function SubscriptionsPage() {
     <div className="grid gap-5">
       <PageHeader
         title="会员订阅"
-        description="管理周期订阅、汇率、手续费与续费记录，自动折算月均与年化成本。"
         actions={
           canAdd ? (
             <Button size="sm" onClick={openCreate}>

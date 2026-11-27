@@ -390,7 +390,6 @@ export function SubscriptionDetailDialog({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>变更订阅状态</DialogTitle>
-            <DialogDescription>取消订阅会同时关闭自动续费。</DialogDescription>
           </DialogHeader>
           <Select value={status} onValueChange={setStatus}>
             <SelectTrigger className="w-full">

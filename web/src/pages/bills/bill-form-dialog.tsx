@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -119,7 +118,6 @@ export function BillFormDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑账单" : "新增账单"}</DialogTitle>
-          <DialogDescription>账单是家庭共享数据，不做 SELF 数据范围过滤。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <Field label="账单名称" required>
