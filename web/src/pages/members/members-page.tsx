@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Check,
   Copy,
+  ExternalLink,
   Link2,
   MoreHorizontal,
   Plus,
@@ -17,7 +18,6 @@ import { toast } from "sonner"
 import {
   addMember,
   createInvite,
-  createRole,
   deleteRole,
   fetchInvites,
   fetchMembers,
@@ -26,7 +26,6 @@ import {
   removeMember,
   revokeInvite,
   updateMemberRoles,
-  updateRole,
 } from "@/api/system"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -70,21 +69,11 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SummaryStrip } from "@/components/shared/summary-strip"
+import { RoleDialog } from "@/pages/members/role-dialog"
 import { useAuth } from "@/lib/auth"
 import { permissionCodes } from "@/lib/constants"
 import { formatDateTime } from "@/lib/format"
 import type { InviteVO, MemberVO, PermissionVO, RoleVO } from "@/types/system"
-
-const moduleLabels: Record<string, string> = {
-  asset: "资产",
-  system: "系统",
-  subscription: "订阅",
-  note: "笔记",
-  calendar: "日程",
-  shopping: "购物",
-  bill: "账单",
-  relay: "中转",
-}
 
 export function MembersPage() {
   const { user, hasPermission } = useAuth()
@@ -401,7 +390,7 @@ export function MembersPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="pl-4">邀请码</TableHead>
+                    <TableHead className="pl-4">邀请码 / 链接</TableHead>
                     <TableHead>角色</TableHead>
                     <TableHead>使用情况</TableHead>
                     <TableHead>有效期</TableHead>
@@ -410,14 +399,43 @@ export function MembersPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {invites.map((invite) => (
+                  {invites.map((invite) => {
+                    const invitePath = `/invite/${invite.inviteCode}`
+                    const inviteUrl = `${window.location.origin}${invitePath}`
+                    return (
                     <TableRow key={invite.id}>
                       <TableCell className="pl-4">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[12px] font-medium">{invite.inviteCode}</span>
-                          <Button variant="ghost" size="icon-sm" title="复制邀请链接" onClick={() => void copyInvite(invite)}>
-                            <Copy />
-                          </Button>
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[12px] font-medium">{invite.inviteCode}</span>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              title="复制当前域名邀请链接"
+                              onClick={() => void copyInvite(invite)}
+                            >
+                              <Copy />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              title="新窗口预览邀请页"
+                              asChild
+                            >
+                              <a href={invitePath} target="_blank" rel="noreferrer">
+                                <ExternalLink />
+                              </a>
+                            </Button>
+                          </div>
+                          <a
+                            href={invitePath}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="max-w-[280px] truncate font-mono text-[11px] text-muted-foreground hover:text-primary hover:underline"
+                            title={inviteUrl}
+                          >
+                            {inviteUrl}
+                          </a>
                         </div>
                       </TableCell>
                       <TableCell>{invite.roleName ?? "—"}</TableCell>
@@ -444,7 +462,8 @@ export function MembersPage() {
                         )}
                       </TableCell>
                     </TableRow>
-                  ))}
+                    )
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -650,173 +669,6 @@ function MemberRolesDialog({
           </Button>
           <Button onClick={() => void handleSubmit()} disabled={submitting}>
             {submitting ? "保存中…" : "保存角色"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function RoleDialog({
-  open,
-  onOpenChange,
-  role,
-  permissions,
-  onSaved,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  role: RoleVO | null
-  permissions: PermissionVO[]
-  onSaved: () => void
-}) {
-  const [roleCode, setRoleCode] = useState("")
-  const [roleName, setRoleName] = useState("")
-  const [dataScope, setDataScope] = useState("ALL")
-  const [selected, setSelected] = useState<string[]>([])
-  const [submitting, setSubmitting] = useState(false)
-  const editing = Boolean(role)
-
-  useEffect(() => {
-    if (!open) return
-    if (role) {
-      setRoleCode(role.roleCode)
-      setRoleName(role.roleName)
-      setDataScope(role.dataScope)
-      setSelected(role.permissionIds)
-    } else {
-      setRoleCode("")
-      setRoleName("")
-      setDataScope("ALL")
-      setSelected([])
-    }
-  }, [open, role])
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, PermissionVO[]>()
-    for (const permission of permissions) {
-      const list = map.get(permission.module) ?? []
-      list.push(permission)
-      map.set(permission.module, list)
-    }
-    return [...map.entries()]
-  }, [permissions])
-
-  const toggle = (id: string, checked: boolean) => {
-    setSelected((current) => (checked ? [...new Set([...current, id])] : current.filter((value) => value !== id)))
-  }
-
-  const toggleModule = (items: PermissionVO[], checked: boolean) => {
-    setSelected((current) => {
-      const ids = items.map((item) => item.id)
-      return checked ? [...new Set([...current, ...ids])] : current.filter((id) => !ids.includes(id))
-    })
-  }
-
-  const handleSubmit = async () => {
-    if (!roleName.trim()) {
-      toast.error("请输入角色名称")
-      return
-    }
-    if (!editing && !roleCode.trim()) {
-      toast.error("请输入角色编码")
-      return
-    }
-    if (selected.length === 0) {
-      toast.error("至少选择一个权限点")
-      return
-    }
-    setSubmitting(true)
-    try {
-      if (editing && role) {
-        await updateRole(role.id, {
-          roleName: roleName.trim(),
-          dataScope,
-          permissionIds: selected,
-        })
-        toast.success("角色已更新")
-      } else {
-        await createRole({
-          roleCode: roleCode.trim(),
-          roleName: roleName.trim(),
-          dataScope,
-          permissionIds: selected,
-        })
-        toast.success("角色已创建")
-      }
-      onOpenChange(false)
-      onSaved()
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{editing ? "编辑角色" : "新建角色"}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <FormGrid>
-            <Field label="角色编码" required>
-              <Input
-                value={roleCode}
-                disabled={editing}
-                onChange={(event) => setRoleCode(event.target.value.toUpperCase())}
-                placeholder="EDITOR"
-              />
-            </Field>
-            <Field label="角色名称" required>
-              <Input value={roleName} onChange={(event) => setRoleName(event.target.value)} placeholder="编辑者" />
-            </Field>
-            <Field label="数据范围">
-              <Select value={dataScope} onValueChange={setDataScope}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">ALL · 租户全部数据</SelectItem>
-                  <SelectItem value="SELF">SELF · 仅本人数据</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-          </FormGrid>
-
-          <div className="grid gap-3">
-            {grouped.map(([module, items]) => {
-              const all = items.every((item) => selected.includes(item.id))
-              return (
-                <div key={module} className="rounded-lg border border-border p-3">
-                  <div className="mb-2 flex items-center justify-between">
-                    <div className="text-[12px] font-semibold">{moduleLabels[module] ?? module}</div>
-                    <label className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                      <Checkbox checked={all} onCheckedChange={(checked) => toggleModule(items, Boolean(checked))} />
-                      全选
-                    </label>
-                  </div>
-                  <div className="grid gap-1.5 sm:grid-cols-2">
-                    {items.map((permission) => (
-                      <label key={permission.id} className="flex items-center gap-2 text-[12px]">
-                        <Checkbox
-                          checked={selected.includes(permission.id)}
-                          onCheckedChange={(checked) => toggle(permission.id, Boolean(checked))}
-                        />
-                        <span className="truncate">{permission.permName}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
-          </Button>
-          <Button onClick={() => void handleSubmit()} disabled={submitting}>
-            {submitting ? "保存中…" : editing ? "保存角色" : "创建角色"}
           </Button>
         </DialogFooter>
       </DialogContent>

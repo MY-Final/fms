@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Building2,
   Check,
@@ -8,6 +8,7 @@ import {
   Menu,
   Monitor,
   Moon,
+  RefreshCw,
   Search,
   Settings,
   Sun,
@@ -33,6 +34,7 @@ import { navGroups } from "@/lib/constants"
 import { useAuth } from "@/lib/auth"
 import { initialsOf } from "@/lib/format"
 import { useTheme } from "@/lib/theme"
+import { cn } from "@/lib/utils"
 
 function currentRoute(pathname: string) {
   for (const group of navGroups) {
@@ -48,6 +50,8 @@ function currentRoute(pathname: string) {
 export function Topbar() {
   const { user, logout, switchTenant, hasPermission } = useAuth()
   const { theme, resolvedTheme, setTheme } = useTheme()
+  const queryClient = useQueryClient()
+  const isFetching = useIsFetching()
   const navigate = useNavigate()
   const location = useLocation()
   const route = currentRoute(location.pathname)
@@ -106,6 +110,17 @@ export function Topbar() {
           <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground md:inline-block">
             ⌘K
           </kbd>
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="刷新数据"
+          title="刷新当前页面数据"
+          disabled={isFetching > 0}
+          onClick={() => void queryClient.invalidateQueries()}
+        >
+          <RefreshCw className={cn("size-4", isFetching > 0 && "animate-spin")} />
         </Button>
 
         <DropdownMenu>
