@@ -1,2 +1,8 @@
 minimumReleaseAgeExclude:
   - recharts@3.11.2
+autoInstallPeers: false
+peerDependencyRules:
+  ignoreMissing:
+    - "@lobehub/ui"
+  allowedVersions:
+    lucide-react: "0.548.0"

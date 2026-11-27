@@ -49,6 +49,7 @@ import {
 import { InfoRow, KeyValueGrid } from "@/components/shared/info"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
+import { ProviderMark } from "@/components/shared/provider-mark"
 import { SubscriptionPaymentDialog } from "@/pages/subscriptions/subscription-payment-dialog"
 import { SubscriptionRenewDialog } from "@/pages/subscriptions/subscription-renew-dialog"
 import { useAuth } from "@/lib/auth"
@@ -171,27 +172,30 @@ export function SubscriptionDetailDialog({
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 sm:max-w-4xl">
           <DialogHeader className="border-b border-border px-6 py-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <DialogTitle className="text-lg">{detail?.name}</DialogTitle>
-                  <Badge variant="secondary">
-                    {billingCycleLabels[detail?.billingCycle ?? ""] ?? detail?.billingCycle}
-                  </Badge>
-                  <Badge variant={subscriptionStatusTone(detail?.effectiveStatus ?? "")}>
-                    {subscriptionStatusLabels[detail?.effectiveStatus ?? ""] ?? detail?.effectiveStatus}
-                  </Badge>
+              <div className="flex min-w-0 items-start gap-3">
+                <ProviderMark vendor={detail?.vendor} name={detail?.name} size={48} />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <DialogTitle className="text-lg">{detail?.name}</DialogTitle>
+                    <Badge variant="secondary">
+                      {billingCycleLabels[detail?.billingCycle ?? ""] ?? detail?.billingCycle}
+                    </Badge>
+                    <Badge variant={subscriptionStatusTone(detail?.effectiveStatus ?? "")}>
+                      {subscriptionStatusLabels[detail?.effectiveStatus ?? ""] ?? detail?.effectiveStatus}
+                    </Badge>
+                  </div>
+                  <DialogDescription className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>{detail?.vendor}</span>
+                    <span className="text-border">/</span>
+                    <span>{categoryDict.labelOf(detail?.category)}</span>
+                    {detail?.plan && (
+                      <>
+                        <span className="text-border">/</span>
+                        <span>{detail.plan}</span>
+                      </>
+                    )}
+                  </DialogDescription>
                 </div>
-                <DialogDescription className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span>{detail?.vendor}</span>
-                  <span className="text-border">/</span>
-                  <span>{categoryDict.labelOf(detail?.category)}</span>
-                  {detail?.plan && (
-                    <>
-                      <span className="text-border">/</span>
-                      <span>{detail.plan}</span>
-                    </>
-                  )}
-                </DialogDescription>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2 pr-8">
                 <Button variant="outline" size="sm" onClick={() => void detailQuery.refetch()}>

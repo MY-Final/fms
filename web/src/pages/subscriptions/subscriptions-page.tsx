@@ -59,6 +59,7 @@ import { TablePagination } from "@/components/shared/table-pagination"
 import { SubscriptionDetailDialog } from "@/pages/subscriptions/subscription-detail-dialog"
 import { SubscriptionFormDialog } from "@/pages/subscriptions/subscription-form-dialog"
 import { SubscriptionPaymentDialog } from "@/pages/subscriptions/subscription-payment-dialog"
+import { ProviderMark } from "@/components/shared/provider-mark"
 import { useAuth } from "@/lib/auth"
 import { subscriptionStatusTone } from "@/lib/badges"
 import {
@@ -492,12 +493,19 @@ export function SubscriptionsPage() {
                     {items.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell className="max-w-[240px] pl-4">
-                          <button type="button" className="group block max-w-full text-left" onClick={() => openDetail(item)}>
-                            <div className="truncate text-[13px] font-medium group-hover:text-primary">{item.name}</div>
-                            <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                              {item.vendor}
-                              {item.plan ? ` · ${item.plan}` : ""}
-                            </div>
+                          <button
+                            type="button"
+                            className="group flex w-full max-w-full items-center gap-2.5 text-left"
+                            onClick={() => openDetail(item)}
+                          >
+                            <ProviderMark vendor={item.vendor} name={item.name} size={34} />
+                            <span className="min-w-0">
+                              <div className="truncate text-[13px] font-medium group-hover:text-primary">{item.name}</div>
+                              <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                                {item.vendor}
+                                {item.plan ? ` · ${item.plan}` : ""}
+                              </div>
+                            </span>
                           </button>
                         </TableCell>
                         <TableCell>
@@ -623,8 +631,17 @@ export function SubscriptionsPage() {
                     {payments.map((payment) => (
                       <TableRow key={payment.id}>
                         <TableCell className="pl-4">
-                          <div className="text-[13px] font-medium">{payment.subscriptionName ?? "—"}</div>
-                          <div className="text-[10px] text-muted-foreground">{payment.subscriptionVendor ?? ""}</div>
+                          <div className="flex items-center gap-2.5">
+                            <ProviderMark
+                              vendor={payment.subscriptionVendor}
+                              name={payment.subscriptionName}
+                              size={28}
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate text-[13px] font-medium">{payment.subscriptionName ?? "—"}</div>
+                              <div className="truncate text-[10px] text-muted-foreground">{payment.subscriptionVendor ?? ""}</div>
+                            </div>
+                          </div>
                         </TableCell>
                         <TableCell className="num text-right">{formatMoney(payment.amount, payment.currency)}</TableCell>
                         <TableCell className="num text-right font-medium">{formatMoney(payment.amountCny)}</TableCell>
