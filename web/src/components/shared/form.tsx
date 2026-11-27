@@ -18,12 +18,21 @@ export function Field({
 }) {
   return (
     <div className={cn("grid gap-1.5", className)}>
-      <Label>
-        {label}
-        {required && <span className="text-destructive">*</span>}
-      </Label>
+      <div className="flex min-h-5 items-center justify-between gap-2">
+        <Label className="shrink-0">
+          {label}
+          {required && <span className="text-destructive">*</span>}
+        </Label>
+        {hint && (
+          <span
+            className="truncate text-[10px] leading-none font-normal text-muted-foreground"
+            title={typeof hint === "string" ? hint : undefined}
+          >
+            {hint}
+          </span>
+        )}
+      </div>
       {children}
-      {hint && <div className="text-[11px] leading-relaxed text-muted-foreground">{hint}</div>}
     </div>
   )
 }

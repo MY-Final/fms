@@ -51,6 +51,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Field, FormGrid } from "@/components/shared/form"
+import { ColorPicker } from "@/components/shared/color-picker"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { useAuth } from "@/lib/auth"
@@ -420,10 +421,7 @@ function DictItemDialog({
               <Input autoFocus value={itemLabel} onChange={(event) => setItemLabel(event.target.value)} placeholder="展示名称" />
             </Field>
             <Field label="颜色">
-              <div className="flex gap-2">
-                <Input type="color" value={color} onChange={(event) => setColor(event.target.value)} className="w-12 p-1" />
-                <Input value={color} onChange={(event) => setColor(event.target.value.toUpperCase())} />
-              </div>
+              <ColorPicker value={color} onChange={setColor} />
             </Field>
             <Field label="排序">
               <Input type="number" min={0} value={sort} onChange={(event) => setSort(event.target.value)} />

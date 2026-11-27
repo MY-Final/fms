@@ -24,6 +24,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid, FormSection } from "@/components/shared/form"
 import { DatePicker } from "@/components/shared/date-picker"
+import { Autocomplete } from "@/components/shared/autocomplete"
 import {
   billingCycleLabels,
   permissionCodes,
@@ -237,19 +238,15 @@ export function SubscriptionFormDialog({
                 />
               </Field>
               <Field label="服务商" required hint="可从字典联想，也可以直接输入">
-                <Input
-                  list="vendor-options"
+                <Autocomplete
                   value={form.vendor}
-                  onChange={(event) => update("vendor", event.target.value)}
+                  onChange={(value) => update("vendor", value)}
+                  options={vendorDict.items.map((item) => ({
+                    value: item.itemValue,
+                    label: item.itemLabel,
+                  }))}
                   placeholder="OpenAI"
                 />
-                <datalist id="vendor-options">
-                  {vendorDict.items.map((item) => (
-                    <option key={item.id} value={item.itemValue}>
-                      {item.itemLabel}
-                    </option>
-                  ))}
-                </datalist>
               </Field>
               <Field label="分类">
                 <Select value={form.category} onValueChange={(value) => update("category", value)}>
@@ -309,20 +306,13 @@ export function SubscriptionFormDialog({
                 />
               </Field>
               <Field label="币种">
-                <Input
-                  list="currency-options"
+                <Autocomplete
                   value={form.currency}
-                  onChange={(event) => update("currency", event.target.value.toUpperCase())}
+                  onChange={(value) => update("currency", value.toUpperCase())}
+                  options={["CNY", "USD", "HKD", "JPY", "EUR"]}
                   maxLength={8}
                   placeholder="CNY"
                 />
-                <datalist id="currency-options">
-                  <option value="CNY" />
-                  <option value="USD" />
-                  <option value="HKD" />
-                  <option value="JPY" />
-                  <option value="EUR" />
-                </datalist>
               </Field>
               <Field label="汇率" hint="如 USD→CNY 6.7">
                 <Input

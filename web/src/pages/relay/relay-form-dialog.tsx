@@ -23,6 +23,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid } from "@/components/shared/form"
 import { DateTimePicker } from "@/components/shared/date-picker"
+import { Autocomplete } from "@/components/shared/autocomplete"
 import { relayStatusLabels } from "@/lib/constants"
 import { useDictionary } from "@/lib/dict"
 import { datetimeInputValue, formatMoney, nowLocalInput, toNumber } from "@/lib/format"
@@ -145,17 +146,12 @@ export function RelayFormDialog({
         <div className="grid gap-4">
           <FormGrid>
             <Field label="上游平台" required>
-              <Input
-                list="relay-platform-options"
+              <Autocomplete
                 value={platform}
-                onChange={(event) => setPlatform(event.target.value)}
+                onChange={setPlatform}
+                options={platformsQuery.data ?? []}
                 placeholder="OpenAI / 某中转站"
               />
-              <datalist id="relay-platform-options">
-                {(platformsQuery.data ?? []).map((value) => (
-                  <option key={value} value={value} />
-                ))}
-              </datalist>
             </Field>
             <Field label="账号 / 分组">
               <Input value={accountLabel} onChange={(event) => setAccountLabel(event.target.value)} placeholder="可选" />
