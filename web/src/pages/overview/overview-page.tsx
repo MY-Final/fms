@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowRight,
   BellRing,
@@ -26,7 +26,7 @@ import { fetchSubscriptionStats } from "@/api/subscription"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { ListItemSkeleton, Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SummaryStrip } from "@/components/shared/summary-strip"
@@ -48,6 +48,7 @@ const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(
 export function OverviewPage() {
   const { user, hasPermission } = useAuth()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const canAssets = hasPermission(permissionCodes.assetQuery)
   const canSubscriptions = hasPermission(permissionCodes.subscriptionQuery)
   const canShopping = hasPermission(permissionCodes.shoppingQuery)
@@ -154,6 +155,14 @@ export function OverviewPage() {
     return "晚上好"
   })()
 
+  const isRefreshing =
+    assetStatsQuery.isFetching ||
+    recentAssetsQuery.isFetching ||
+    subscriptionStatsQuery.isFetching ||
+    shoppingQuery.isFetching ||
+    billsQuery.isFetching ||
+    logsQuery.isFetching
+
   return (
     <div className="grid gap-5">
       <PageHeader
@@ -165,8 +174,13 @@ export function OverviewPage() {
         }
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={() => navigate(0)}>
-              <RefreshCw />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isRefreshing}
+              onClick={() => void queryClient.invalidateQueries({ queryKey: ["overview"] })}
+            >
+              <RefreshCw className={cn(isRefreshing && "animate-spin")} />
               刷新
             </Button>
             {canAssets && (
@@ -186,6 +200,7 @@ export function OverviewPage() {
       />
 
       <SummaryStrip
+        loading={(canAssets && assetStatsQuery.isLoading) || (canSubscriptions && subscriptionStatsQuery.isLoading)}
         items={[
           {
             label: "资产总数",
@@ -229,7 +244,7 @@ export function OverviewPage() {
         className={cn(
           "flex flex-col gap-3 rounded-xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between",
           attentionCount > 0
-            ? "border-amber-200/80 bg-amber-50/60"
+            ? "border-amber-200/80 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-950/25"
             : "border-border bg-card",
         )}
       >
@@ -237,7 +252,9 @@ export function OverviewPage() {
           <span
             className={cn(
               "flex size-7 items-center justify-center rounded-lg",
-              attentionCount > 0 ? "bg-amber-100 text-amber-700" : "bg-emerald-50 text-emerald-600",
+              attentionCount > 0
+                ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+                : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300",
             )}
           >
             {attentionCount > 0 ? <BellRing className="size-4" /> : <PackageCheck className="size-4" />}
@@ -254,18 +271,33 @@ export function OverviewPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {attention.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => navigate(item.to)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-card px-2.5 py-1 text-[11px] text-foreground transition hover:border-primary/25 hover:bg-primary/[0.04]"
-            >
-              <item.icon className="size-3.5 text-muted-foreground" />
-              {item.label}
-              <span className="num font-semibold text-amber-700">{item.count}</span>
-            </button>
-          ))}
+          {attention.map((item) => {
+            const hasItems = numeric(item.count) > 0
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => navigate(item.to)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] transition",
+                  hasItems
+                    ? "border-amber-300/70 bg-card text-foreground hover:border-primary/40 hover:bg-primary/[0.04] dark:border-amber-500/30"
+                    : "border-border/60 bg-card/60 text-muted-foreground hover:border-border hover:text-foreground",
+                )}
+              >
+                <item.icon className="size-3.5 text-muted-foreground" />
+                {item.label}
+                <span
+                  className={cn(
+                    "num font-semibold",
+                    hasItems ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground",
+                  )}
+                >
+                  {item.count}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
 
@@ -284,11 +316,7 @@ export function OverviewPage() {
           </CardHeader>
           <CardContent className="px-0">
             {assetStatsQuery.isLoading || recentAssetsQuery.isLoading ? (
-              <div className="grid gap-2 px-5">
-                {Array.from({ length: 4 }).map((_, index) => (
-                  <Skeleton key={index} className="h-11 w-full" />
-                ))}
-              </div>
+              <ListItemSkeleton rows={4} />
             ) : (recentAssetsQuery.data?.records ?? []).length === 0 ? (
               <EmptyState
                 icon={Box}
@@ -303,13 +331,13 @@ export function OverviewPage() {
                 }
               />
             ) : (
-              <div className="divide-y divide-border/70">
+              <div className="divide-y divide-border/70 animate-content-enter">
                 {(recentAssetsQuery.data?.records ?? []).map((asset) => (
                   <button
                     key={asset.id}
                     type="button"
                     className="flex w-full items-center gap-3 px-5 py-3 text-left transition hover:bg-muted/35"
-                    onClick={() => navigate("/assets")}
+                    onClick={() => navigate(`/assets?detail=${asset.id}`)}
                   >
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-[11px] font-semibold text-muted-foreground">
                       {asset.name.slice(0, 1)}
@@ -347,15 +375,21 @@ export function OverviewPage() {
           </CardHeader>
           <CardContent>
             {logsQuery.isLoading ? (
-              <div className="grid gap-3">
+              <div className="grid gap-3.5">
                 {Array.from({ length: 4 }).map((_, index) => (
-                  <Skeleton key={index} className="h-10 w-full" />
+                  <div key={index} className="flex items-start gap-3">
+                    <Skeleton className="mt-1 size-2.5 shrink-0 rounded-full" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className="h-3.5 w-3/5" />
+                      <Skeleton className="h-2.5 w-4/5" />
+                    </div>
+                  </div>
                 ))}
               </div>
             ) : logs.length === 0 ? (
               <EmptyState icon={FileClock} title="暂无操作记录" description="新增资产、修改订阅等操作会记录在这里。" />
             ) : (
-              <div className="relative grid gap-3.5">
+              <div className="relative grid gap-3.5 animate-content-enter">
                 <div className="absolute top-1 bottom-1 left-[5px] w-px bg-border" />
                 {logs.map((log) => (
                   <div key={log.id} className="relative flex gap-3">

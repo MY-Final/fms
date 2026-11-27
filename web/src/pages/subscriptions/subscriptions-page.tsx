@@ -39,7 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, TableRowSkeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -449,11 +449,7 @@ export function SubscriptionsPage() {
 
           <TabsContent value="items" className="m-0">
             {itemsQuery.isLoading ? (
-              <div className="grid gap-2 p-4">
-                {Array.from({ length: 7 }).map((_, index) => (
-                  <Skeleton key={index} className="h-11 w-full" />
-                ))}
-              </div>
+              <TableRowSkeleton rows={7} columns={7} />
             ) : items.length === 0 ? (
               <EmptyState
                 icon={CreditCard}

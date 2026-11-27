@@ -38,7 +38,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, TableRowSkeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -281,11 +281,7 @@ export function BillsPage() {
 
           <TabsContent value="items" className="m-0">
             {billsQuery.isLoading ? (
-              <div className="grid gap-2 p-4">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Skeleton key={index} className="h-11 w-full" />
-                ))}
-              </div>
+              <TableRowSkeleton rows={5} columns={6} />
             ) : bills.length === 0 ? (
               <EmptyState
                 icon={Wallet}

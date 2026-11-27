@@ -35,7 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { TableRowSkeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -73,14 +73,14 @@ export function AssetsPage() {
   const confirm = useConfirm()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
-  const [categoryId, setCategoryId] = useState("")
-  const [locationId, setLocationId] = useState("")
-  const [kind, setKind] = useState("")
-  const [status, setStatus] = useState("")
-  const [sort, setSort] = useState("createTime:desc")
-  const [page, setPage] = useState(1)
+  const [categoryId, setCategoryId] = useState(() => searchParams.get("category") ?? "")
+  const [locationId, setLocationId] = useState(() => searchParams.get("location") ?? "")
+  const [kind, setKind] = useState(() => searchParams.get("kind") ?? "")
+  const [status, setStatus] = useState(() => searchParams.get("status") ?? "")
+  const [sort, setSort] = useState(() => searchParams.get("sort") ?? "createTime:desc")
+  const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get("page")) || 1))
   const [size, setSize] = useState(PAGE_SIZE)
 
   const [formOpen, setFormOpen] = useState(false)
@@ -99,9 +99,27 @@ export function AssetsPage() {
     if (searchParams.get("new") === "1" && canAdd) {
       setEditingAsset(null)
       setFormOpen(true)
-      setSearchParams({}, { replace: true })
+      const next = new URLSearchParams(searchParams)
+      next.delete("new")
+      setSearchParams(next, { replace: true })
     }
   }, [searchParams, setSearchParams, canAdd])
+
+  useEffect(() => {
+    const next = new URLSearchParams()
+    if (debouncedKeyword) next.set("q", debouncedKeyword)
+    if (categoryId) next.set("category", categoryId)
+    if (locationId) next.set("location", locationId)
+    if (kind) next.set("kind", kind)
+    if (status) next.set("status", status)
+    if (sort !== "createTime:desc") next.set("sort", sort)
+    if (page > 1) next.set("page", String(page))
+    const detailId = searchParams.get("detail")
+    if (detailId) next.set("detail", detailId)
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true })
+    }
+  }, [debouncedKeyword, categoryId, locationId, kind, status, sort, page, searchParams, setSearchParams])
 
   const categoriesQuery = useQuery({ queryKey: ["asset-categories"], queryFn: fetchCategoryTree })
   const locationsQuery = useQuery({ queryKey: ["asset-locations"], queryFn: fetchLocationTree })
@@ -132,6 +150,20 @@ export function AssetsPage() {
   const stats = statsQuery.data
   const pageData = assetsQuery.data
   const records = pageData?.records ?? []
+  const activeFilterCount = [keyword, categoryId, locationId, kind, status].filter(Boolean).length
+
+  useEffect(() => {
+    const detailId = searchParams.get("detail")
+    if (!detailId) return
+    const matched = records.find((item) => item.id === detailId)
+    if (matched) {
+      setDetailAsset(matched)
+      setDetailOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete("detail")
+      setSearchParams(next, { replace: true })
+    }
+  }, [records, searchParams, setSearchParams])
 
   const resetFilters = () => {
     setKeyword("")
@@ -206,6 +238,7 @@ export function AssetsPage() {
       />
 
       <SummaryStrip
+        loading={statsQuery.isLoading}
         items={[
           {
             label: "资产总数",
@@ -319,10 +352,12 @@ export function AssetsPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="ghost" size="sm" onClick={resetFilters}>
-              <SearchX />
-              清空
-            </Button>
+            {activeFilterCount > 0 && (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                <SearchX />
+                清空 ({activeFilterCount})
+              </Button>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-muted-foreground">排序</span>
@@ -349,11 +384,7 @@ export function AssetsPage() {
         </div>
 
         {assetsQuery.isLoading ? (
-          <div className="grid gap-2 p-4">
-            {Array.from({ length: 7 }).map((_, index) => (
-              <Skeleton key={index} className="h-11 w-full" />
-            ))}
-          </div>
+          <TableRowSkeleton rows={7} columns={7} />
         ) : records.length === 0 ? (
           <EmptyState
             icon={PackageOpen}
@@ -372,8 +403,72 @@ export function AssetsPage() {
             }
           />
         ) : (
-          <>
-            <Table>
+          <div className="animate-content-enter">
+            <div className="divide-y divide-border md:hidden">
+              {records.map((asset) => {
+                const display = displayAssetStatus(asset)
+                return (
+                  <div
+                    key={asset.id}
+                    className="flex items-start justify-between gap-3 p-4"
+                    onClick={() => openDetail(asset)}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[13px] font-medium text-foreground">{asset.name}</span>
+                        <Badge variant={display.tone}>{display.label}</Badge>
+                      </div>
+                      <div className="mt-1 truncate text-[11px] text-muted-foreground">
+                        {assetKindLabels[asset.kind] ?? asset.kind} · {asset.categoryName ?? "未分类"}
+                        {asset.locationName ? ` · ${asset.locationName}` : ""}
+                      </div>
+                      <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
+                        <span className="num">
+                          {asset.quantity} {asset.unit}
+                        </span>
+                        <span className="num font-medium text-foreground">{formatMoney(asset.purchasePrice)}</span>
+                        {asset.expireDate && <span>到期 {formatDate(asset.expireDate)}</span>}
+                      </div>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="资产操作"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+                        <DropdownMenuItem onSelect={() => openDetail(asset)}>
+                          <Eye /> 查看详情
+                        </DropdownMenuItem>
+                        {canEdit && (
+                          <DropdownMenuItem onSelect={() => openEdit(asset)}>
+                            <Pencil /> 编辑
+                          </DropdownMenuItem>
+                        )}
+                        {canDelete && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={() => void handleDelete(asset)}
+                            >
+                              <Trash2 /> 删除
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                )
+              })}
+            </div>
+            <div className="hidden md:block">
+              <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-4">资产</TableHead>
@@ -459,6 +554,7 @@ export function AssetsPage() {
                 })}
               </TableBody>
             </Table>
+            </div>
             <TablePagination
               total={pageData?.total ?? 0}
               current={pageData?.current ?? page}
@@ -470,7 +566,7 @@ export function AssetsPage() {
                 setPage(1)
               }}
             />
-          </>
+          </div>
         )}
       </Card>
 
