@@ -1,0 +1,167 @@
+import { useMutation, useQuery } from "@tanstack/react-query"
+import {
+  Building2,
+  Check,
+  ChevronDown,
+  LogOut,
+  Menu,
+  Settings,
+  UserRound,
+} from "lucide-react"
+import { useLocation, useNavigate } from "react-router-dom"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { SidebarContent } from "@/components/layout/sidebar"
+import { myTenants } from "@/api/auth"
+import { navGroups } from "@/lib/constants"
+import { useAuth } from "@/lib/auth"
+import { initialsOf } from "@/lib/format"
+
+function currentRoute(pathname: string) {
+  for (const group of navGroups) {
+    for (const item of group.items) {
+      if (pathname === item.to || pathname.startsWith(`${item.to}/`)) {
+        return { group: group.label, item: item.label }
+      }
+    }
+  }
+  return { group: "FMS", item: "工作台" }
+}
+
+export function Topbar() {
+  const { user, logout, switchTenant, hasPermission } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const route = currentRoute(location.pathname)
+
+  const tenantsQuery = useQuery({
+    queryKey: ["my-tenants"],
+    queryFn: myTenants,
+    staleTime: 60_000,
+  })
+
+  const switchMutation = useMutation({
+    mutationFn: switchTenant,
+    onSuccess: (current) => {
+      if (current) {
+        toast.success(`已切换到「${current.tenantName ?? "空间"}」`)
+        navigate("/overview")
+      }
+    },
+  })
+
+  const handleLogout = async () => {
+    await logout()
+    navigate("/login", { replace: true })
+  }
+
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md lg:px-7">
+      <Sheet>
+        <SheetTrigger asChild>
+          <Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="打开菜单">
+            <Menu />
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="left" className="w-[270px] p-0">
+          <SidebarContent onNavigate={() => undefined} />
+        </SheetContent>
+      </Sheet>
+
+      <div className="hidden min-w-0 items-center gap-2 text-[12px] text-muted-foreground sm:flex">
+        <span className="truncate">{route.group}</span>
+        <span className="text-border">/</span>
+        <span className="truncate font-medium text-foreground">{route.item}</span>
+      </div>
+
+      <div className="ml-auto flex items-center gap-1.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8 gap-2 px-2.5 font-normal">
+              <Building2 className="size-3.5 text-muted-foreground" />
+              <span className="max-w-[160px] truncate text-[12px]">{user?.tenantName ?? "选择空间"}</span>
+              <ChevronDown className="size-3.5 text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-[240px]">
+            <DropdownMenuLabel>切换空间</DropdownMenuLabel>
+            {(tenantsQuery.data ?? []).map((tenant) => (
+              <DropdownMenuItem
+                key={tenant.tenantId}
+                onSelect={() => {
+                  if (tenant.tenantId === user?.tenantId || switchMutation.isPending) return
+                  switchMutation.mutate(tenant.tenantId)
+                }}
+                className="gap-2"
+              >
+                <Building2 className="text-muted-foreground" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px]">{tenant.tenantName}</div>
+                  <div className="truncate text-[10px] text-muted-foreground">
+                    {tenant.roles.join(" · ") || "无角色"}
+                  </div>
+                </div>
+                {tenant.tenantId === user?.tenantId && <Check className="size-3.5 text-primary" />}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => navigate("/settings")}
+              disabled={!hasPermission("system:member:query")}
+            >
+              <Settings />
+              空间与成员设置
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" className="ml-0.5 rounded-full" aria-label="账号菜单">
+              <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-[12px] font-semibold text-primary">
+                {initialsOf(user?.nickname || user?.username)}
+              </span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-[220px]">
+            <DropdownMenuLabel className="font-normal">
+              <div className="flex items-center gap-2.5 py-1">
+                <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-[12px] font-semibold text-primary">
+                  {initialsOf(user?.nickname || user?.username)}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-[13px] font-medium text-foreground">{user?.nickname}</div>
+                  <div className="truncate text-[11px] text-muted-foreground">@{user?.username}</div>
+                </div>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => navigate("/settings")}>
+              <UserRound />
+              账号与设置
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate("/select-tenant")}>
+              <Building2 />
+              切换空间
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={() => void handleLogout()}>
+              <LogOut />
+              退出登录
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  )
+}

@@ -1,0 +1,139 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
+import type { ReactNode } from "react"
+
+import { AppShell } from "@/components/layout/app-shell"
+import { SplashScreen } from "@/components/layout/splash"
+import { ConfirmProvider } from "@/components/shared/confirm-dialog"
+import { Toaster } from "@/components/ui/sonner"
+import { AuthProvider, useAuth } from "@/lib/auth"
+import { LoginPage } from "@/pages/auth/login-page"
+import { RegisterPage } from "@/pages/auth/register-page"
+import { SelectTenantPage } from "@/pages/auth/select-tenant-page"
+import { InvitePage } from "@/pages/auth/invite-page"
+import { OverviewPage } from "@/pages/overview/overview-page"
+import { AssetsPage } from "@/pages/assets/assets-page"
+import { SubscriptionsPage } from "@/pages/subscriptions/subscriptions-page"
+import { NotesPage } from "@/pages/notes/notes-page"
+import { CalendarPage } from "@/pages/calendar/calendar-page"
+import { TasksPage } from "@/pages/calendar/tasks-page"
+import { ShoppingPage } from "@/pages/shopping/shopping-page"
+import { BillsPage } from "@/pages/bills/bills-page"
+import { RelayPage } from "@/pages/relay/relay-page"
+import { MembersPage } from "@/pages/members/members-page"
+import { DictionariesPage } from "@/pages/dict/dict-page"
+import { LogsPage } from "@/pages/logs/logs-page"
+import { SettingsPage } from "@/pages/settings/settings-page"
+import { NotFoundPage } from "@/pages/not-found-page"
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 20_000,
+      refetchOnWindowFocus: false,
+      retry: 0,
+    },
+    mutations: {
+      retry: 0,
+    },
+  },
+})
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { token, user, loading } = useAuth()
+  const location = useLocation()
+  if (loading) return <SplashScreen />
+  if (!token || !user) {
+    const redirect = encodeURIComponent(location.pathname + location.search)
+    return <Navigate to={`/login?redirect=${redirect}`} replace />
+  }
+  if (!user.tenantId) {
+    return <Navigate to="/select-tenant" replace />
+  }
+  return <>{children}</>
+}
+
+function RequireSession({ children }: { children: ReactNode }) {
+  const { token, user, loading } = useAuth()
+  const location = useLocation()
+  if (loading) return <SplashScreen />
+  if (!token || !user) {
+    const redirect = encodeURIComponent(location.pathname + location.search)
+    return <Navigate to={`/login?redirect=${redirect}`} replace />
+  }
+  return <>{children}</>
+}
+
+function GuestOnly({ children }: { children: ReactNode }) {
+  const { token, user, loading } = useAuth()
+  if (loading) return <SplashScreen />
+  if (token && user) {
+    return <Navigate to={user.tenantId ? "/overview" : "/select-tenant"} replace />
+  }
+  return <>{children}</>
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthProvider>
+          <ConfirmProvider>
+            <Routes>
+              <Route
+                path="/login"
+                element={
+                  <GuestOnly>
+                    <LoginPage />
+                  </GuestOnly>
+                }
+              />
+              <Route
+                path="/register"
+                element={
+                  <GuestOnly>
+                    <RegisterPage />
+                  </GuestOnly>
+                }
+              />
+              <Route path="/invite/:code" element={<InvitePage />} />
+              <Route
+                path="/select-tenant"
+                element={
+                  <RequireSession>
+                    <SelectTenantPage />
+                  </RequireSession>
+                }
+              />
+              <Route
+                element={
+                  <RequireAuth>
+                    <AppShell />
+                  </RequireAuth>
+                }
+              >
+                <Route path="/" element={<Navigate to="/overview" replace />} />
+                <Route path="overview" element={<OverviewPage />} />
+                <Route path="assets" element={<AssetsPage />} />
+                <Route path="subscriptions" element={<SubscriptionsPage />} />
+                <Route path="notes" element={<NotesPage />} />
+                <Route path="calendar" element={<CalendarPage />} />
+                <Route path="tasks" element={<TasksPage />} />
+                <Route path="shopping" element={<ShoppingPage />} />
+                <Route path="bills" element={<BillsPage />} />
+                <Route path="relay/recharges" element={<RelayPage />} />
+                <Route path="members" element={<MembersPage />} />
+                <Route path="dictionaries" element={<DictionariesPage />} />
+                <Route path="logs" element={<LogsPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+            <Toaster />
+          </ConfirmProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
+  )
+}

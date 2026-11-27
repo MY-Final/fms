@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - recharts@3.11.2
