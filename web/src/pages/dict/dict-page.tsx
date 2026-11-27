@@ -50,7 +50,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Field, FormGrid } from "@/components/shared/form"
-import { ColorPicker } from "@/components/shared/color-picker"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { useAuth } from "@/lib/auth"
@@ -58,6 +57,29 @@ import { dictTypeLabels, permissionCodes } from "@/lib/constants"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 import type { DictItemVO, DictTypeCode } from "@/types/dict"
+
+const autoColorPalette = [
+  "#2563EB",
+  "#0EA5E9",
+  "#0891B2",
+  "#10B981",
+  "#14B8A6",
+  "#F59E0B",
+  "#F97316",
+  "#EF4444",
+  "#EC4899",
+  "#8B5CF6",
+  "#6366F1",
+  "#64748B",
+]
+
+function autoColor(seed: string) {
+  let hash = 0
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0
+  }
+  return autoColorPalette[hash % autoColorPalette.length]
+}
 
 export function DictionariesPage() {
   const { hasPermission } = useAuth()
@@ -220,7 +242,6 @@ export function DictionariesPage() {
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-4">名称</TableHead>
                   <TableHead>业务值</TableHead>
-                  <TableHead>颜色</TableHead>
                   <TableHead>排序</TableHead>
                   <TableHead>状态</TableHead>
                   <TableHead>来源</TableHead>
@@ -234,7 +255,7 @@ export function DictionariesPage() {
                       <div className="flex items-center gap-2">
                         <span
                           className="size-2.5 rounded-full"
-                          style={{ background: item.color ?? "var(--muted-foreground)" }}
+                          style={{ background: item.color ?? autoColor(item.itemValue || item.itemLabel) }}
                         />
                         <span className="text-[13px] font-medium">{item.itemLabel}</span>
                       </div>
@@ -243,13 +264,6 @@ export function DictionariesPage() {
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-[12px]">{item.itemValue}</TableCell>
-                    <TableCell>
-                      {item.color ? (
-                        <span className="font-mono text-[10px] text-muted-foreground">{item.color}</span>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
                     <TableCell className="num">{item.sort}</TableCell>
                     <TableCell>
                       <div className="inline-flex items-center gap-1.5">
@@ -335,7 +349,6 @@ function DictItemDialog({
 }) {
   const [itemValue, setItemValue] = useState("")
   const [itemLabel, setItemLabel] = useState("")
-  const [color, setColor] = useState("#2563EB")
   const [sort, setSort] = useState("0")
   const [status, setStatus] = useState(1)
   const [remark, setRemark] = useState("")
@@ -347,7 +360,6 @@ function DictItemDialog({
     if (item) {
       setItemValue(item.itemValue)
       setItemLabel(item.itemLabel)
-      setColor(item.color ?? "#2563EB")
       setSort(String(item.sort))
       setStatus(item.status)
       setRemark(item.remark ?? "")
@@ -355,7 +367,6 @@ function DictItemDialog({
     }
     setItemValue("")
     setItemLabel("")
-    setColor("#2563EB")
     setSort("0")
     setStatus(1)
     setRemark("")
@@ -368,10 +379,11 @@ function DictItemDialog({
     }
     setSubmitting(true)
     try {
+      const resolvedColor = item?.color ?? autoColor(itemValue.trim() || itemLabel.trim())
       if (editing && item) {
         await updateDictItem(item.id, {
           itemLabel: itemLabel.trim(),
-          color,
+          color: resolvedColor,
           sort: Number(sort) || 0,
           status,
           remark: remark.trim(),
@@ -382,7 +394,7 @@ function DictItemDialog({
           dictType,
           itemValue: itemValue.trim() || undefined,
           itemLabel: itemLabel.trim(),
-          color,
+          color: resolvedColor,
           sort: Number(sort) || 0,
           status,
           remark: remark.trim(),
@@ -414,9 +426,6 @@ function DictItemDialog({
             </Field>
             <Field label="名称" required>
               <Input autoFocus value={itemLabel} onChange={(event) => setItemLabel(event.target.value)} placeholder="展示名称" />
-            </Field>
-            <Field label="颜色">
-              <ColorPicker value={color} onChange={setColor} />
             </Field>
             <Field label="排序">
               <Input type="number" min={0} value={sort} onChange={(event) => setSort(event.target.value)} />
