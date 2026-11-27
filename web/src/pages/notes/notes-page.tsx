@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
-import { Eye, MoreHorizontal, NotebookPen, Pencil, Pin, Plus, Trash2 } from "lucide-react"
+import { Columns2, Eye, MoreHorizontal, NotebookPen, Pencil, Pin, Plus, Trash2 } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -32,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { NoteCardSkeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -62,12 +62,24 @@ export function NotesPage() {
   const [title, setTitle] = useState("")
   const [content, setContent] = useState("")
   const [pinnedValue, setPinnedValue] = useState(false)
-  const [tab, setTab] = useState("edit")
+  const [tab, setTab] = useState("split")
   const [submitting, setSubmitting] = useState(false)
 
   const canAdd = hasPermission(permissionCodes.noteAdd)
   const canEdit = hasPermission(permissionCodes.noteEdit)
   const canDelete = hasPermission(permissionCodes.noteDelete)
+
+  useEffect(() => {
+    if (!dialogOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault()
+        if (!submitting) void handleSubmit()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  })
 
   useEffect(() => {
     if (searchParams.get("new") === "1" && canAdd) {
@@ -112,12 +124,25 @@ export function NotesPage() {
     },
   })
 
+  const togglePinMutation = useMutation({
+    mutationFn: (note: NoteItemVO) =>
+      updateNote(note.id, {
+        title: note.title,
+        content: note.content ?? "",
+        pinned: !note.pinned,
+      }),
+    onSuccess: (_data, note) => {
+      toast.success(note.pinned ? "已取消置顶" : "已置顶笔记")
+      refresh()
+    },
+  })
+
   function openCreate() {
     setEditing(null)
     setTitle("")
     setContent("")
     setPinnedValue(false)
-    setTab("edit")
+    setTab(typeof window !== "undefined" && window.innerWidth >= 1024 ? "split" : "edit")
     setDialogOpen(true)
   }
 
@@ -126,7 +151,7 @@ export function NotesPage() {
     setTitle(note.title)
     setContent(note.content ?? "")
     setPinnedValue(note.pinned)
-    setTab("edit")
+    setTab(typeof window !== "undefined" && window.innerWidth >= 1024 ? "split" : "edit")
     setDialogOpen(true)
   }
 
@@ -205,11 +230,7 @@ export function NotesPage() {
       </div>
 
       {notesQuery.isLoading ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-44 w-full rounded-xl" />
-          ))}
-        </div>
+        <NoteCardSkeleton count={6} />
       ) : notes.length === 0 ? (
         <Card>
           <EmptyState
@@ -226,11 +247,11 @@ export function NotesPage() {
           />
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 animate-content-enter">
           {notes.map((note) => (
             <Card
               key={note.id}
-              className="group cursor-pointer gap-0 py-0 transition-all hover:border-primary/25 hover:shadow-[0_8px_30px_rgba(15,23,42,0.05)]"
+              className="group cursor-pointer gap-0 py-0 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_8px_30px_rgba(15,23,42,0.05)]"
               onClick={() => (canEdit ? openEdit(note) : undefined)}
             >
               <div className="flex items-start justify-between gap-2 p-4 pb-3">
@@ -238,17 +259,32 @@ export function NotesPage() {
                   {note.pinned && <Pin className="size-3.5 shrink-0 fill-primary text-primary" />}
                   <div className="truncate text-[14px] font-semibold">{note.title}</div>
                 </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  {canEdit && (
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="shrink-0 opacity-60 group-hover:opacity-100"
-                      onClick={(event) => event.stopPropagation()}
+                      className={note.pinned ? "text-primary" : "opacity-0 group-hover:opacity-100"}
+                      aria-label={note.pinned ? "取消置顶" : "置顶笔记"}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        togglePinMutation.mutate(note)
+                      }}
                     >
-                      <MoreHorizontal />
+                      <Pin className={note.pinned ? "size-3.5 fill-primary" : "size-3.5"} />
                     </Button>
-                  </DropdownMenuTrigger>
+                  )}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="shrink-0 opacity-60 group-hover:opacity-100"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <MoreHorizontal />
+                      </Button>
+                    </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
                     <DropdownMenuItem onSelect={() => openEdit(note)}>
                       <Eye /> 查看 / 编辑
@@ -267,7 +303,8 @@ export function NotesPage() {
                       </>
                     )}
                   </DropdownMenuContent>
-                </DropdownMenu>
+                  </DropdownMenu>
+                </div>
               </div>
               <div className="line-clamp-5 whitespace-pre-wrap px-4 text-[12px] leading-relaxed text-muted-foreground">
                 {note.content || "（空白笔记）"}
@@ -298,9 +335,18 @@ export function NotesPage() {
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+        <DialogContent
+          className={
+            tab === "split"
+              ? "max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl"
+              : "max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl"
+          }
+        >
           <DialogHeader>
-            <DialogTitle>{editing ? "编辑笔记" : "新建笔记"}</DialogTitle>
+            <DialogTitle className="flex items-center justify-between pr-6">
+              <span>{editing ? "编辑笔记" : "新建笔记"}</span>
+              <span className="text-[11px] font-normal text-muted-foreground">Ctrl/⌘ + S 保存</span>
+            </DialogTitle>
           </DialogHeader>
           <div className="grid gap-4">
             <Input
@@ -312,6 +358,9 @@ export function NotesPage() {
             <Tabs value={tab} onValueChange={setTab}>
               <div className="flex items-center justify-between">
                 <TabsList>
+                  <TabsTrigger value="split" className="hidden lg:inline-flex">
+                    <Columns2 className="size-3.5" /> 分屏
+                  </TabsTrigger>
                   <TabsTrigger value="edit">编辑</TabsTrigger>
                   <TabsTrigger value="preview">预览</TabsTrigger>
                 </TabsList>
@@ -321,6 +370,18 @@ export function NotesPage() {
                   <Switch checked={pinnedValue} onCheckedChange={setPinnedValue} />
                 </div>
               </div>
+              <TabsContent value="split" className="grid gap-3 lg:grid-cols-2">
+                <Textarea
+                  value={content}
+                  onChange={(event) => setContent(event.target.value)}
+                  placeholder="# 标题&#10;&#10;支持 Markdown：**粗体**、- 列表、`代码`、[链接](https://example.com)"
+                  className="min-h-[400px] font-mono text-[12px] leading-6"
+                />
+                <div
+                  className="markdown-body max-h-[400px] min-h-[400px] overflow-y-auto rounded-lg border border-border bg-card p-5 scrollbar-thin"
+                  dangerouslySetInnerHTML={{ __html: preview }}
+                />
+              </TabsContent>
               <TabsContent value="edit">
                 <Textarea
                   value={content}

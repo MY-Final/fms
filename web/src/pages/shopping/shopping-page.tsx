@@ -16,6 +16,7 @@ import { toast } from "sonner"
 
 import { fetchCategoryTree } from "@/api/asset"
 import {
+  createShoppingItem,
   deleteShoppingItem,
   fetchShoppingItems,
   fetchShoppingSuggestions,
@@ -31,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useConfirm } from "@/components/shared/confirm-dialog"
@@ -64,6 +66,8 @@ export function ShoppingPage() {
   const [suggestion, setSuggestion] = useState<ShoppingSuggestionVO | null>(null)
   const [stockInOpen, setStockInOpen] = useState(false)
   const [stockInItem, setStockInItem] = useState<ShoppingItemVO | null>(null)
+  const [quickName, setQuickName] = useState("")
+  const [quickQty, setQuickQty] = useState("1")
 
   const canAdd = hasPermission(permissionCodes.shoppingAdd)
   const canEdit = hasPermission(permissionCodes.shoppingEdit)
@@ -106,6 +110,21 @@ export function ShoppingPage() {
     void queryClient.invalidateQueries({ queryKey: ["asset-stats"] })
     void queryClient.invalidateQueries({ queryKey: ["overview"] })
   }
+
+  const quickAddMutation = useMutation({
+    mutationFn: () =>
+      createShoppingItem({
+        name: quickName.trim(),
+        quantity: Math.max(1, Number(quickQty) || 1),
+        source: "MANUAL",
+      }),
+    onSuccess: () => {
+      setQuickName("")
+      setQuickQty("1")
+      toast.success("已加入待买清单")
+      refresh()
+    },
+  })
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
@@ -173,16 +192,20 @@ export function ShoppingPage() {
 
       <SummaryStrip
         items={[
-          { label: "待买", value: todo.length, hint: "未完成清单项", icon: ShoppingCart },
-          { label: "已购", value: done.length, hint: "等待或已入库", icon: CheckCircle2 },
+          { label: "待买", value: todo.length, hint: "未完成清单项", icon: ShoppingCart, onClick: () => setTab("TODO") },
+          { label: "已购", value: done.length, hint: "等待或已入库", icon: CheckCircle2, onClick: () => setTab("DONE") },
           {
             label: "低库存 / 临期建议",
             value: suggestions.length,
             hint: "打开补货建议标签查看",
             icon: Sparkles,
             tone: suggestions.length > 0 ? "warning" : "default",
+            onClick: () => {
+              setTab("suggestions")
+              void suggestionsQuery.refetch()
+            },
           },
-          { label: "已入库", value: stocked.length, hint: "已回写资产库存", icon: PackageCheck },
+          { label: "已入库", value: stocked.length, hint: "已回写资产库存", icon: PackageCheck, onClick: () => setTab("DONE") },
         ]}
       />
 
@@ -230,6 +253,40 @@ export function ShoppingPage() {
           </div>
 
           <TabsContent value="TODO" className="m-0">
+            {canAdd && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  if (!quickName.trim() || quickAddMutation.isPending) return
+                  quickAddMutation.mutate()
+                }}
+                className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-4 py-2.5"
+              >
+                <Input
+                  value={quickName}
+                  onChange={(event) => setQuickName(event.target.value)}
+                  placeholder="快速添加待买物品，回车确认…"
+                  className="h-8 min-w-[200px] flex-1 bg-card text-[13px]"
+                />
+                <Input
+                  type="number"
+                  min={1}
+                  value={quickQty}
+                  onChange={(event) => setQuickQty(event.target.value)}
+                  className="num h-8 w-20 bg-card text-center text-[13px]"
+                  aria-label="数量"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  disabled={!quickName.trim() || quickAddMutation.isPending}
+                >
+                  <Plus />
+                  {quickAddMutation.isPending ? "添加中…" : "快速添加"}
+                </Button>
+              </form>
+            )}
             <ShoppingList
               items={activeList}
               loading={listQuery.isLoading}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CalendarDays,
@@ -104,9 +104,11 @@ export function CalendarPage() {
   const grid = useMemo(() => buildGrid(month), [month])
   const selectedItems = byDate.get(selectedDate) ?? []
 
-  useEffect(() => {
-    setSelectedDate(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-01`)
-  }, [month])
+  const changeMonth = (delta: number) => {
+    const next = new Date(month.getFullYear(), month.getMonth() + delta, 1)
+    setMonth(next)
+    setSelectedDate(isoDate(next))
+  }
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["calendar"] })
@@ -186,7 +188,8 @@ export function CalendarPage() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                onClick={() => changeMonth(-1)}
+                aria-label="上个月"
               >
                 <ChevronLeft />
               </Button>
@@ -194,7 +197,8 @@ export function CalendarPage() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                onClick={() => changeMonth(1)}
+                aria-label="下个月"
               >
                 <ChevronRight />
               </Button>
@@ -223,77 +227,120 @@ export function CalendarPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto scrollbar-thin">
-            <div className="min-w-[760px]">
-              <div className="grid grid-cols-7 border-b border-border bg-muted/25">
-                {weekdays.map((day) => (
-                  <div key={day} className="px-2 py-1.5 text-center text-[10px] font-medium text-muted-foreground">
-                    周{day}
-                  </div>
-                ))}
-              </div>
-              <div className="grid grid-cols-7">
-                {grid.map((date) => {
-                  const key = isoDate(date)
-                  const inMonth = date.getMonth() === month.getMonth()
-                  const isToday = key === isoDate(today)
-                  const isSelected = key === selectedDate
-                  const dayItems = byDate.get(key) ?? []
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setSelectedDate(key)}
-                      onDoubleClick={() => canAdd && openCreate("EVENT", key)}
-                      className={cn(
-                        "relative min-h-[98px] border-r border-b border-border/70 p-1.5 text-left align-top transition-colors last:border-r-0",
-                        !inMonth && "bg-muted/20 text-muted-foreground/55",
-                        isSelected && "bg-primary/[0.04]",
-                        "hover:bg-muted/35",
-                      )}
-                    >
-                      <div
+          <div>
+            <div className="grid grid-cols-7 border-b border-border bg-muted/25">
+              {weekdays.map((day) => (
+                <div key={day} className="px-1 py-1.5 text-center text-[10px] font-medium text-muted-foreground sm:px-2">
+                  周{day}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7">
+              {grid.map((date) => {
+                const key = isoDate(date)
+                const inMonth = date.getMonth() === month.getMonth()
+                const isToday = key === isoDate(today)
+                const isSelected = key === selectedDate
+                const dayItems = byDate.get(key) ?? []
+                return (
+                  <div
+                    key={key}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedDate(key)}
+                    onDoubleClick={() => canAdd && openCreate("EVENT", key)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault()
+                        setSelectedDate(key)
+                      }
+                    }}
+                    className={cn(
+                      "group relative min-h-[56px] cursor-pointer border-r border-b border-border/70 p-1 text-left align-top transition-colors focus-visible:outline-2 focus-visible:outline-primary sm:min-h-[98px] sm:p-1.5",
+                      !inMonth && "bg-muted/20 text-muted-foreground/55",
+                      isSelected && "bg-primary/[0.06] ring-1 ring-inset ring-primary/30",
+                      "hover:bg-muted/35",
+                    )}
+                  >
+                    <div className="mb-1 flex items-center justify-between">
+                      <span
                         className={cn(
-                          "mb-1 flex size-5 items-center justify-center rounded-full text-[11px]",
+                          "flex size-5 items-center justify-center rounded-full text-[11px]",
                           isToday && "bg-primary font-semibold text-primary-foreground",
                         )}
                       >
                         {date.getDate()}
-                      </div>
-                      <div className="grid gap-0.5">
-                        {dayItems.slice(0, 3).map((item) => (
-                          <div
+                      </span>
+                      {canAdd && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            openCreate("EVENT", key)
+                          }}
+                          aria-label={`在 ${key} 新建日程`}
+                          className="hidden size-4 items-center justify-center rounded text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground group-hover:opacity-100 sm:flex"
+                        >
+                          <Plus className="size-3" />
+                        </button>
+                      )}
+                    </div>
+                    {dayItems.length > 0 && (
+                      <div className="flex flex-wrap gap-0.5 sm:hidden">
+                        {dayItems.slice(0, 4).map((item) => (
+                          <span
                             key={item.id}
-                            className={cn(
-                              "truncate rounded px-1 py-0.5 text-[10px] leading-4",
-                              item.status === "DONE" && "text-muted-foreground line-through opacity-70",
-                            )}
-                            style={{
-                              background: item.color ? `${item.color}14` : "var(--muted)",
-                              color: item.color ?? "var(--foreground)",
-                            }}
-                          >
-                            {item.itemType === "TASK" ? "✓ " : ""}
-                            {item.allDay ? "" : formatTime(item.startTime)} {item.title}
-                          </div>
+                            className="size-1.5 rounded-full"
+                            style={{ background: item.color ?? "var(--primary)" }}
+                          />
                         ))}
-                        {dayItems.length > 3 && (
-                          <div className="px-1 text-[9px] text-muted-foreground">+{dayItems.length - 3} 更多</div>
-                        )}
                       </div>
-                    </button>
-                  )
-                })}
-              </div>
+                    )}
+                    <div className="hidden gap-0.5 sm:grid">
+                      {dayItems.slice(0, 3).map((item) => (
+                        <div
+                          key={item.id}
+                          className={cn(
+                            "truncate rounded px-1 py-0.5 text-[10px] leading-4",
+                            item.status === "DONE" && "text-muted-foreground line-through opacity-70",
+                          )}
+                          style={{
+                            background: item.color ? `${item.color}14` : "var(--muted)",
+                            color: item.color ?? "var(--foreground)",
+                          }}
+                        >
+                          {item.itemType === "TASK" ? "✓ " : ""}
+                          {item.allDay ? "" : formatTime(item.startTime)} {item.title}
+                        </div>
+                      ))}
+                      {dayItems.length > 3 && (
+                        <div className="px-1 text-[9px] text-muted-foreground">+{dayItems.length - 3} 更多</div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </Card>
 
         <Card className="gap-0 py-0">
           <CardHeader className="border-b border-border p-4">
-            <CardTitle className="flex items-center justify-between">
+            <CardTitle className="flex items-center justify-between gap-2">
               <span>{selectedDate.slice(5).replace("-", " 月 ")} 日</span>
-              <Badge variant="muted">{selectedItems.length} 项</Badge>
+              <div className="flex items-center gap-1.5">
+                <Badge variant="muted">{selectedItems.length} 项</Badge>
+                {canAdd && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => openCreate("EVENT", selectedDate)}
+                    aria-label="在选中日期新建日程"
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                )}
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="scrollbar-thin max-h-[560px] overflow-y-auto p-2">
