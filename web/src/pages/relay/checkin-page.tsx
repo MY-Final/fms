@@ -1,0 +1,583 @@
+import { useEffect, useMemo, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  BarChart3,
+  ChevronDown,
+  ChevronUp,
+  Gift,
+  Info,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  SearchX,
+  Trash2,
+} from "lucide-react"
+import { useSearchParams } from "react-router-dom"
+import {
+  Area,
+  AreaChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts"
+import { toast } from "sonner"
+
+import {
+  deleteSiteCheckin,
+  fetchSiteCheckinPage,
+  fetchSiteCheckinSites,
+  fetchSiteCheckinStats,
+} from "@/api/relay"
+import { useConfirm } from "@/components/shared/confirm-dialog"
+import { DatePicker } from "@/components/shared/date-picker"
+import { EmptyState } from "@/components/shared/empty-state"
+import { PageHeader } from "@/components/shared/page-header"
+import { SearchInput } from "@/components/shared/search-input"
+import { TablePagination } from "@/components/shared/table-pagination"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Skeleton, TableRowSkeleton } from "@/components/ui/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { useAuth } from "@/lib/auth"
+import { permissionCodes } from "@/lib/constants"
+import { formatDate, formatMoney } from "@/lib/format"
+import { useDebouncedValue } from "@/lib/use-debounced-value"
+import { cn } from "@/lib/utils"
+import { CheckinFormDialog } from "@/pages/relay/checkin-form-dialog"
+import { PlatformBadge } from "@/pages/relay/relay-visuals"
+import type { SiteCheckinVO } from "@/types/relay"
+
+function formatQuota(value: number | undefined) {
+  const num = Number(value ?? 0)
+  return new Intl.NumberFormat("zh-CN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(Number.isFinite(num) ? num : 0)
+}
+
+export function CheckinPage() {
+  const { hasPermission } = useAuth()
+  const confirm = useConfirm()
+  const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [keyword, setKeyword] = useState("")
+  const debouncedKeyword = useDebouncedValue(keyword, 350)
+  const [siteName, setSiteName] = useState("")
+  const [fromDate, setFromDate] = useState("")
+  const [toDate, setToDate] = useState("")
+  const [page, setPage] = useState(1)
+  const [size, setSize] = useState(20)
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<SiteCheckinVO | null>(null)
+  const [chartCollapsed, setChartCollapsed] = useState(false)
+  const [rangeDays, setRangeDays] = useState<7 | 30>(14 as never)
+
+  const canAdd = hasPermission(permissionCodes.checkinAdd)
+  const canEdit = hasPermission(permissionCodes.checkinEdit)
+  const canDelete = hasPermission(permissionCodes.checkinDelete)
+
+  useEffect(() => {
+    setRangeDays(7)
+  }, [])
+
+  useEffect(() => {
+    if (searchParams.get("new") === "1" && canAdd) {
+      setEditing(null)
+      setFormOpen(true)
+      setSearchParams({}, { replace: true })
+    }
+  }, [searchParams, setSearchParams, canAdd])
+
+  const statsQuery = useQuery({ queryKey: ["relay-checkin-stats"], queryFn: fetchSiteCheckinStats })
+  const sitesQuery = useQuery({ queryKey: ["relay-checkin-sites"], queryFn: fetchSiteCheckinSites })
+  const analyticsQuery = useQuery({
+    queryKey: ["relay-checkin-analytics"],
+    queryFn: () => fetchSiteCheckinPage({ current: 1, size: 200 }),
+    staleTime: 60_000,
+  })
+  const listQuery = useQuery({
+    queryKey: ["relay-checkins", page, size, debouncedKeyword, siteName, fromDate, toDate],
+    queryFn: () =>
+      fetchSiteCheckinPage({
+        current: page,
+        size,
+        keyword: debouncedKeyword || undefined,
+        siteName: siteName || undefined,
+        fromDate: fromDate || undefined,
+        toDate: toDate || undefined,
+      }),
+    placeholderData: (previous) => previous,
+  })
+
+  const stats = statsQuery.data
+  const records = listQuery.data?.records ?? []
+  const analyticsRecords = analyticsQuery.data?.records ?? []
+
+  const trendSeries = useMemo(() => {
+    const days = rangeDays === 30 ? 30 : 7
+    const map = new Map<string, { quota: number; count: number }>()
+    for (const item of analyticsRecords) {
+      const key = item.checkinDate.slice(0, 10)
+      const prev = map.get(key) ?? { quota: 0, count: 0 }
+      prev.quota += Number(item.quotaAmount) || 0
+      prev.count += Number(item.checkinCount) || 0
+      map.set(key, prev)
+    }
+    const now = new Date()
+    const out: { date: string; label: string; quota: number; count: number }[] = []
+    for (let i = days - 1; i >= 0; i -= 1) {
+      const d = new Date(now)
+      d.setDate(now.getDate() - i)
+      const offset = d.getTimezoneOffset() * 60_000
+      const iso = new Date(d.getTime() - offset).toISOString().slice(0, 10)
+      const entry = map.get(iso) ?? { quota: 0, count: 0 }
+      out.push({
+        date: iso,
+        label: iso.slice(5),
+        quota: Number(entry.quota.toFixed(4)),
+        count: entry.count,
+      })
+    }
+    return out
+  }, [analyticsRecords, rangeDays])
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["relay-checkins"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-stats"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-analytics"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-sites"] })
+  }
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteSiteCheckin,
+    onSuccess: () => {
+      toast.success("签到奖励记录已删除")
+      refresh()
+    },
+  })
+
+  const handleDelete = async (item: SiteCheckinVO) => {
+    const ok = await confirm({
+      title: `删除 ${formatDate(item.checkinDate)} 的签到奖励记录？`,
+      description: "记录会逻辑删除，统计会立即重新计算。",
+      confirmText: "删除记录",
+    })
+    if (ok) deleteMutation.mutate(item.id)
+  }
+
+  const cardClass =
+    "rounded-xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-border dark:bg-card"
+  const pillClass =
+    "num inline-flex items-center gap-0.5 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-muted dark:text-muted-foreground"
+
+  return (
+    <div className="grid gap-5">
+      <PageHeader
+        title="签到奖励"
+        description={
+          <span className="inline-flex items-center gap-1.5">
+            <Info className="size-3.5 text-muted-foreground" />
+            仅作运营补贴与营销赠送额度统计，不重复计入现金支出
+          </span>
+        }
+        actions={
+          canAdd ? (
+            <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>
+              <Plus /> 登记签到奖励
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {statsQuery.isLoading ? (
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className={cardClass}>
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-3.5 w-16" />
+                <Skeleton className="h-5 w-16 rounded-md" />
+              </div>
+              <Skeleton className="mt-3 h-7 w-28" />
+              <Skeleton className="mt-2 h-3 w-24" />
+            </div>
+          ))}
+        </section>
+      ) : (
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 animate-content-enter">
+          <div className={cardClass}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
+                累计奖励额度
+              </span>
+              <span className={pillClass}>{stats?.recordCount ?? 0} 条记录</span>
+            </div>
+            <div className="num mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-foreground">
+              {formatQuota(stats?.totalQuota)}
+              <span className="ml-1 text-sm font-normal text-zinc-400">🥚</span>
+            </div>
+            <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
+              累计发放的站点赠送额度
+            </div>
+          </div>
+
+          <div className={cardClass}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
+                本月奖励额度
+              </span>
+              <span className={pillClass}>{stats?.monthCheckins ?? 0} 人次</span>
+            </div>
+            <div className="num mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-foreground">
+              {formatQuota(stats?.monthQuota)}
+              <span className="ml-1 text-sm font-normal text-zinc-400">🥚</span>
+            </div>
+            <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
+              按签到日期统计
+            </div>
+          </div>
+
+          <div className={cardClass}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
+                折合参考成本
+              </span>
+              <span className={pillClass}>本月 {formatMoney(stats?.monthCost)}</span>
+            </div>
+            <div className="num mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-foreground">
+              <span className="mr-0.5 text-base font-medium text-zinc-400 dark:text-muted-foreground">¥</span>
+              {new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+                Number(stats?.totalCost ?? 0),
+              )}
+            </div>
+            <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
+              仅作运营评估参考，不计现金支出
+            </div>
+          </div>
+
+          <div className={cardClass}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
+                累计签到人次
+              </span>
+              <span className={pillClass}>
+                {stats?.lastCheckinDate ? `最近 ${formatDate(stats.lastCheckinDate)}` : "暂无记录"}
+              </span>
+            </div>
+            <div className="num mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-foreground">
+              {stats?.totalCheckins ?? 0}
+            </div>
+            <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
+              日均{" "}
+              {stats?.recordCount
+                ? (stats.totalCheckins / stats.recordCount).toFixed(1)
+                : "0.0"}{" "}
+              人次/条
+            </div>
+          </div>
+        </section>
+      )}
+
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="flex items-center justify-between border-b border-border/80 px-4 py-2.5">
+          <div className="flex items-center gap-2 text-[12px] font-medium text-foreground">
+            <BarChart3 className="size-3.5 text-primary" />
+            <span>签到额度发放趋势</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {!chartCollapsed && (
+              <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setRangeDays(7)}
+                  className={cn(
+                    "rounded px-2 py-0.5 text-[11px] font-medium transition-colors",
+                    rangeDays === 7
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  近 7 天
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRangeDays(30)}
+                  className={cn(
+                    "rounded px-2 py-0.5 text-[11px] font-medium transition-colors",
+                    rangeDays === 30
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  近 30 天
+                </button>
+              </div>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[11px] text-muted-foreground"
+              onClick={() => setChartCollapsed((prev) => !prev)}
+            >
+              {chartCollapsed ? (
+                <>
+                  展开看板 <ChevronDown className="size-3.5" />
+                </>
+              ) : (
+                <>
+                  收起 <ChevronUp className="size-3.5" />
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {!chartCollapsed && (
+          <div className="p-4 animate-content-enter">
+            <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>近 {rangeDays} 天每日签到奖励额度</span>
+              <span className="num">
+                合计 {formatQuota(trendSeries.reduce((sum, item) => sum + item.quota, 0))} 🥚 ·{" "}
+                {trendSeries.reduce((sum, item) => sum + item.count, 0)} 人次
+              </span>
+            </div>
+            <div className="h-[156px] w-full">
+              {analyticsQuery.isLoading ? (
+                <Skeleton className="h-full w-full rounded-lg" />
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendSeries} margin={{ top: 6, right: 6, left: -18, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="checkinTrendFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.22} />
+                        <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis
+                      dataKey="label"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      interval={rangeDays === 30 ? 4 : 0}
+                    />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
+                        borderRadius: "8px",
+                        fontSize: "12px",
+                      }}
+                      formatter={(value) => [`${formatQuota(Number(value))} 🥚`, "发放额度"]}
+                      labelFormatter={(label) => `日期 ${label}`}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="quota"
+                      stroke="#8b5cf6"
+                      strokeWidth={1.75}
+                      fill="url(#checkinTrendFill)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <Card className="gap-0 py-0">
+        <div className="flex flex-col gap-3 border-b border-border p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchInput
+              value={keyword}
+              onChange={(value) => {
+                setKeyword(value)
+                setPage(1)
+              }}
+              placeholder="搜索站点、用户或备注…"
+              className="w-full sm:w-[260px]"
+            />
+            <Select
+              value={siteName || "all"}
+              onValueChange={(value) => {
+                setSiteName(value === "all" ? "" : value)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="全部站点" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部站点</SelectItem>
+                {(sitesQuery.data ?? []).map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {value}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <DatePicker
+              value={fromDate}
+              onChange={(value) => { setFromDate(value); setPage(1) }}
+              className="w-[136px]"
+              title="开始日期"
+            />
+            <span className="text-[11px] text-muted-foreground">至</span>
+            <DatePicker
+              value={toDate}
+              onChange={(value) => { setToDate(value); setPage(1) }}
+              className="w-[136px]"
+              title="结束日期"
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setKeyword("")
+                setSiteName("")
+                setFromDate("")
+                setToDate("")
+                setPage(1)
+              }}
+            >
+              <SearchX /> 清空
+            </Button>
+          </div>
+        </div>
+
+        {listQuery.isLoading ? (
+          <TableRowSkeleton rows={6} columns={6} />
+        ) : records.length === 0 ? (
+          <EmptyState
+            icon={Gift}
+            title={debouncedKeyword || siteName ? "没有匹配的签到记录" : "还没有签到奖励记录"}
+            description="可按天汇总或逐条记录站点的签到赠送额度，用于评估运营补贴。"
+            action={
+              canAdd ? (
+                <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>
+                  <Plus /> 登记签到奖励
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">站点 / 对象</TableHead>
+                  <TableHead>签到日期</TableHead>
+                  <TableHead className="text-right">签到人次</TableHead>
+                  <TableHead className="text-right">奖励额度</TableHead>
+                  <TableHead className="text-right">参考成本</TableHead>
+                  <TableHead>备注</TableHead>
+                  <TableHead className="w-12 pr-4 text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {records.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="max-w-[220px] pl-4">
+                      <PlatformBadge platform={item.siteName} />
+                      <div className="mt-1 truncate text-[11px] text-muted-foreground">
+                        {item.customerName || "日汇总"}
+                      </div>
+                    </TableCell>
+                    <TableCell className="num text-[12px]">{formatDate(item.checkinDate)}</TableCell>
+                    <TableCell className="num text-right">{item.checkinCount}</TableCell>
+                    <TableCell className="num text-right font-semibold text-foreground">
+                      {formatQuota(item.quotaAmount)} {item.quotaCurrency}
+                    </TableCell>
+                    <TableCell className="num text-right text-muted-foreground">
+                      {item.estimatedCost == null ? "—" : formatMoney(item.estimatedCost)}
+                    </TableCell>
+                    <TableCell className="max-w-[220px] truncate text-[12px] text-muted-foreground">
+                      {item.remark || "—"}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon-sm" aria-label="签到操作">
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {canEdit && (
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setEditing(item)
+                                setFormOpen(true)
+                              }}
+                            >
+                              <Pencil /> 编辑
+                            </DropdownMenuItem>
+                          )}
+                          {canDelete && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onSelect={() => void handleDelete(item)}
+                              >
+                                <Trash2 /> 删除
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <TablePagination
+              total={listQuery.data?.total ?? 0}
+              current={listQuery.data?.current ?? page}
+              size={listQuery.data?.size ?? size}
+              pages={listQuery.data?.pages ?? 0}
+              onPageChange={setPage}
+              onSizeChange={(next) => {
+                setSize(next)
+                setPage(1)
+              }}
+            />
+          </>
+        )}
+      </Card>
+
+      <CheckinFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        checkin={editing}
+        onSaved={refresh}
+      />
+    </div>
+  )
+}

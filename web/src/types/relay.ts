@@ -48,3 +48,161 @@ export interface RelayRechargeQuery {
   fromDate?: string
   toDate?: string
 }
+
+export type SiteRevenueStatus = 'PAID' | 'PENDING' | 'REFUNDED'
+export type SiteRevenueSource = 'topup' | 'subscription' | 'redemption' | 'manual'
+
+export interface SiteRevenueVO {
+  id: string
+  siteName: string
+  source: SiteRevenueSource
+  customerName: string | null
+  amount: number
+  quotaAmount: number | null
+  quotaCurrency: string
+  receivedTime: string
+  paymentMethod: string | null
+  tradeNo: string | null
+  status: SiteRevenueStatus
+  remark: string | null
+  createTime: string | null
+  updateTime: string | null
+}
+
+export interface SiteRevenueStatsVO {
+  totalAmount: number
+  monthAmount: number
+  pendingAmount: number
+  pendingCount: number
+  refundedAmount: number
+  totalCount: number
+  lastReceivedTime: string | null
+}
+
+export interface SiteRevenuePayload {
+  siteName: string
+  source: SiteRevenueSource
+  customerName?: string
+  amount: number
+  quotaAmount?: number | null
+  quotaCurrency?: string
+  receivedTime: string
+  paymentMethod?: string
+  tradeNo?: string
+  status: SiteRevenueStatus
+  remark?: string
+}
+
+export interface SiteRevenueQuery {
+  current: number
+  size: number
+  keyword?: string
+  status?: string
+  source?: string
+  siteName?: string
+  paymentMethod?: string
+  fromDate?: string
+  toDate?: string
+}
+
+export interface SiteCheckinVO {
+  id: string
+  siteName: string
+  checkinDate: string
+  customerName: string | null
+  checkinCount: number
+  quotaAmount: number
+  quotaCurrency: string
+  rawQuota: number | null
+  estimatedCost: number | null
+  remark: string | null
+  createTime: string | null
+  updateTime: string | null
+}
+
+export interface SiteCheckinStatsVO {
+  totalQuota: number
+  monthQuota: number
+  totalCost: number
+  monthCost: number
+  totalCheckins: number
+  monthCheckins: number
+  recordCount: number
+  lastCheckinDate: string | null
+}
+
+export interface SiteCheckinPayload {
+  siteName: string
+  checkinDate: string
+  customerName?: string
+  checkinCount: number
+  quotaAmount: number
+  quotaCurrency?: string
+  rawQuota?: number | null
+  estimatedCost?: number | null
+  remark?: string
+}
+
+export interface SiteCheckinQuery {
+  current: number
+  size: number
+  keyword?: string
+  siteName?: string
+  fromDate?: string
+  toDate?: string
+}
+
+export type SiteCostType = 'server' | 'domain' | 'ssl' | 'storage' | 'other'
+export type SiteCostCycle = 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'ONCE'
+export type SiteCostStatus = 'ACTIVE' | 'EXPIRED' | 'CANCELLED'
+
+export interface SiteOperatingCostVO {
+  id: string
+  costType: SiteCostType
+  name: string
+  provider: string | null
+  billingCycle: SiteCostCycle
+  amount: number
+  currency: string
+  cnyAmount: number
+  paidDate: string
+  expireDate: string | null
+  status: SiteCostStatus
+  remark: string | null
+  createTime: string | null
+  updateTime: string | null
+}
+
+export interface SiteOperatingCostStatsVO {
+  totalCnyAmount: number
+  monthCnyAmount: number
+  monthlyRunRate: number
+  serverCnyAmount: number
+  domainCnyAmount: number
+  expiringCount: number
+  totalCount: number
+}
+
+export interface SiteOperatingCostPayload {
+  costType: SiteCostType
+  name: string
+  provider?: string
+  billingCycle: SiteCostCycle
+  amount: number
+  currency?: string
+  cnyAmount?: number
+  paidDate: string
+  expireDate?: string | null
+  status: SiteCostStatus
+  remark?: string
+}
+
+export interface SiteOperatingCostQuery {
+  current: number
+  size: number
+  keyword?: string
+  costType?: string
+  status?: string
+  fromDate?: string
+  toDate?: string
+}

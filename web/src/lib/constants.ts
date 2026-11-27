@@ -2,13 +2,16 @@ import {
   Box,
   CalendarDays,
   CheckSquare,
+  CircleDollarSign,
   Coins,
   CreditCard,
   Database,
   FileClock,
+  Gift,
   LayoutDashboard,
   ListChecks,
   NotebookPen,
+  Server,
   Settings,
   ShieldUser,
   ShoppingCart,
@@ -63,7 +66,12 @@ export const navGroups: NavGroup[] = [
   },
   {
     label: "经营",
-    items: [{ label: "中转充值", to: "/relay/recharges", icon: Coins, permission: "relay:recharge:query" }],
+    items: [
+      { label: "中转充值", to: "/relay/recharges", icon: Coins, permission: "relay:recharge:query" },
+      { label: "站点收入", to: "/relay/revenues", icon: CircleDollarSign, permission: "relay:revenue:query" },
+      { label: "签到奖励", to: "/relay/checkins", icon: Gift, permission: "relay:checkin:query" },
+      { label: "运营成本", to: "/relay/costs", icon: Server, permission: "relay:cost:query" },
+    ],
   },
   {
     label: "系统",
@@ -157,6 +165,52 @@ export const relayStatusLabels: Record<string, string> = {
   REFUNDED: "已退款",
 }
 
+export const revenueStatusLabels: Record<string, string> = {
+  PAID: "已收款",
+  PENDING: "待支付",
+  REFUNDED: "已退款",
+}
+
+export const revenueSourceLabels: Record<string, string> = {
+  topup: "余额充值",
+  subscription: "套餐订阅",
+  redemption: "兑换码",
+  manual: "手动入账",
+}
+
+export const revenuePaymentLabels: Record<string, string> = {
+  epay: "易支付",
+  alipay: "支付宝",
+  wechat: "微信支付",
+  qq: "QQ 钱包",
+  stripe: "Stripe",
+  creem: "Creem",
+  waffo: "Waffo",
+  redemption_code: "兑换码",
+  manual: "手动入账",
+}
+
+export const costTypeLabels: Record<string, string> = {
+  server: "服务器",
+  domain: "域名",
+  ssl: "证书 / 安全",
+  storage: "存储 / CDN",
+  other: "其他",
+}
+
+export const costCycleLabels: Record<string, string> = {
+  MONTHLY: "月付",
+  QUARTERLY: "季付",
+  YEARLY: "年付",
+  ONCE: "一次性",
+}
+
+export const costStatusLabels: Record<string, string> = {
+  ACTIVE: "生效中",
+  EXPIRED: "已到期",
+  CANCELLED: "已停用",
+}
+
 export const calendarTypeLabels: Record<string, string> = {
   EVENT: "日程",
   TASK: "任务",
@@ -192,6 +246,9 @@ export const logModuleLabels: Record<string, string> = {
   日程任务: "日程任务",
   记事本: "记事本",
   中转充值: "中转充值",
+  站点收入: "站点收入",
+  签到奖励: "签到奖励",
+  运营成本: "运营成本",
   购物清单: "购物清单",
   会员订阅: "会员订阅",
   订阅费用: "订阅费用",
@@ -262,6 +319,18 @@ export const permissionCodes = {
   relayAdd: "relay:recharge:add",
   relayEdit: "relay:recharge:edit",
   relayDelete: "relay:recharge:delete",
+  revenueQuery: "relay:revenue:query",
+  revenueAdd: "relay:revenue:add",
+  revenueEdit: "relay:revenue:edit",
+  revenueDelete: "relay:revenue:delete",
+  checkinQuery: "relay:checkin:query",
+  checkinAdd: "relay:checkin:add",
+  checkinEdit: "relay:checkin:edit",
+  checkinDelete: "relay:checkin:delete",
+  costQuery: "relay:cost:query",
+  costAdd: "relay:cost:add",
+  costEdit: "relay:cost:edit",
+  costDelete: "relay:cost:delete",
   dictQuery: "system:dict:query",
   dictAdd: "system:dict:add",
   dictEdit: "system:dict:edit",

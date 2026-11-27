@@ -21,6 +21,9 @@ import { TasksPage } from "@/pages/calendar/tasks-page"
 import { ShoppingPage } from "@/pages/shopping/shopping-page"
 import { BillsPage } from "@/pages/bills/bills-page"
 import { RelayPage } from "@/pages/relay/relay-page"
+import { RevenuePage } from "@/pages/relay/revenue-page"
+import { CheckinPage } from "@/pages/relay/checkin-page"
+import { CostPage } from "@/pages/relay/cost-page"
 import { MembersPage } from "@/pages/members/members-page"
 import { DictionariesPage } from "@/pages/dict/dict-page"
 import { LogsPage } from "@/pages/logs/logs-page"
@@ -124,6 +127,9 @@ export default function App() {
                 <Route path="shopping" element={<ShoppingPage />} />
                 <Route path="bills" element={<BillsPage />} />
                 <Route path="relay/recharges" element={<RelayPage />} />
+                <Route path="relay/revenues" element={<RevenuePage />} />
+                <Route path="relay/checkins" element={<CheckinPage />} />
+                <Route path="relay/costs" element={<CostPage />} />
                 <Route path="members" element={<MembersPage />} />
                 <Route path="dictionaries" element={<DictionariesPage />} />
                 <Route path="logs" element={<LogsPage />} />

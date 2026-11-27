@@ -5,6 +5,18 @@ import type {
   RelayRechargeQuery,
   RelayRechargeStatsVO,
   RelayRechargeVO,
+  SiteCheckinPayload,
+  SiteCheckinQuery,
+  SiteCheckinStatsVO,
+  SiteCheckinVO,
+  SiteOperatingCostPayload,
+  SiteOperatingCostQuery,
+  SiteOperatingCostStatsVO,
+  SiteOperatingCostVO,
+  SiteRevenuePayload,
+  SiteRevenueQuery,
+  SiteRevenueStatsVO,
+  SiteRevenueVO,
 } from '@/types/relay'
 
 export const fetchRelayRechargePage = (query: RelayRechargeQuery) =>
@@ -24,3 +36,57 @@ export const updateRelayRecharge = (id: string, payload: RelayRechargePayload) =
 
 export const deleteRelayRecharge = (id: string) =>
   api.delete<void>(`/relay/recharges/${id}`)
+
+export const fetchSiteRevenuePage = (query: SiteRevenueQuery) =>
+  api.get<PageResult<SiteRevenueVO>>('/relay/revenues', { params: query })
+
+export const fetchSiteRevenueStats = () =>
+  api.get<SiteRevenueStatsVO>('/relay/revenues/stats')
+
+export const fetchSiteRevenueSites = () =>
+  api.get<string[]>('/relay/revenues/sites')
+
+export const createSiteRevenue = (payload: SiteRevenuePayload) =>
+  api.post<string>('/relay/revenues', payload)
+
+export const updateSiteRevenue = (id: string, payload: SiteRevenuePayload) =>
+  api.put<void>(`/relay/revenues/${id}`, payload)
+
+export const deleteSiteRevenue = (id: string) =>
+  api.delete<void>(`/relay/revenues/${id}`)
+
+export const fetchSiteCheckinPage = (query: SiteCheckinQuery) =>
+  api.get<PageResult<SiteCheckinVO>>('/relay/checkins', { params: query })
+
+export const fetchSiteCheckinStats = () =>
+  api.get<SiteCheckinStatsVO>('/relay/checkins/stats')
+
+export const fetchSiteCheckinSites = () =>
+  api.get<string[]>('/relay/checkins/sites')
+
+export const createSiteCheckin = (payload: SiteCheckinPayload) =>
+  api.post<string>('/relay/checkins', payload)
+
+export const updateSiteCheckin = (id: string, payload: SiteCheckinPayload) =>
+  api.put<void>(`/relay/checkins/${id}`, payload)
+
+export const deleteSiteCheckin = (id: string) =>
+  api.delete<void>(`/relay/checkins/${id}`)
+
+export const fetchSiteCostPage = (query: SiteOperatingCostQuery) =>
+  api.get<PageResult<SiteOperatingCostVO>>('/relay/costs', { params: query })
+
+export const fetchSiteCostStats = () =>
+  api.get<SiteOperatingCostStatsVO>('/relay/costs/stats')
+
+export const fetchSiteCostProviders = () =>
+  api.get<string[]>('/relay/costs/providers')
+
+export const createSiteCost = (payload: SiteOperatingCostPayload) =>
+  api.post<string>('/relay/costs', payload)
+
+export const updateSiteCost = (id: string, payload: SiteOperatingCostPayload) =>
+  api.put<void>(`/relay/costs/${id}`, payload)
+
+export const deleteSiteCost = (id: string) =>
+  api.delete<void>(`/relay/costs/${id}`)
