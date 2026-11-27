@@ -115,6 +115,9 @@ func main() {
 	shoppingHandler := shopping.NewHandler(gdb, shoppingSvc)
 	billHandler := bill.NewHandler(gdb, bill.NewService(gdb))
 	relayHandler := relay.NewHandler(gdb, relay.NewService(gdb))
+	revenueHandler := relay.NewRevenueHandler(gdb, relay.NewRevenueService(gdb))
+	checkinHandler := relay.NewCheckinHandler(gdb, relay.NewCheckinService(gdb))
+	costHandler := relay.NewCostHandler(gdb, relay.NewCostService(gdb))
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
 
 	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc)
@@ -131,6 +134,9 @@ func main() {
 	shoppingHandler.RegisterRoutes(v1)
 	billHandler.RegisterRoutes(v1)
 	relayHandler.RegisterRoutes(v1)
+	revenueHandler.RegisterRoutes(v1)
+	checkinHandler.RegisterRoutes(v1)
+	costHandler.RegisterRoutes(v1)
 	dictHandler.RegisterRoutes(v1)
 	systemHandler.RegisterRoutes(v1)
 

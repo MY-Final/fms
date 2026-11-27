@@ -81,6 +81,25 @@ var (
 	RelayRechargeCreditInvalid = ErrorCode{2844, "到账额度必须大于 0"}
 	RelayRechargeDateInvalid   = ErrorCode{2845, "开始日期不能晚于结束日期"}
 
+	SiteRevenueNotFound      = ErrorCode{2851, "站点收入记录不存在"}
+	SiteRevenueAmountInvalid = ErrorCode{2852, "实收金额必须大于 0"}
+	SiteRevenueStatusInvalid = ErrorCode{2853, "收款状态不合法"}
+	SiteRevenueSourceInvalid = ErrorCode{2854, "收入来源不合法"}
+	SiteRevenueQuotaInvalid  = ErrorCode{2855, "发放额度必须大于 0"}
+	SiteRevenueDateInvalid   = ErrorCode{2856, "开始日期不能晚于结束日期"}
+
+	SiteCheckinNotFound     = ErrorCode{2861, "签到奖励记录不存在"}
+	SiteCheckinQuotaInvalid = ErrorCode{2862, "奖励额度必须大于 0"}
+	SiteCheckinCountInvalid = ErrorCode{2863, "签到人次必须大于 0"}
+	SiteCheckinDateInvalid  = ErrorCode{2864, "开始日期不能晚于结束日期"}
+
+	SiteCostNotFound      = ErrorCode{2871, "运营成本记录不存在"}
+	SiteCostTypeInvalid   = ErrorCode{2872, "成本类型不合法"}
+	SiteCostAmountInvalid = ErrorCode{2873, "金额必须大于 0"}
+	SiteCostCycleInvalid  = ErrorCode{2874, "计费周期不合法"}
+	SiteCostStatusInvalid = ErrorCode{2875, "状态不合法"}
+	SiteCostDateInvalid   = ErrorCode{2876, "开始日期不能晚于结束日期"}
+
 	CalendarNotFound        = ErrorCode{2811, "日程不存在"}
 	CalendarTypeInvalid     = ErrorCode{2812, "日程类型不合法"}
 	CalendarStatusInvalid   = ErrorCode{2813, "日程状态不合法"}

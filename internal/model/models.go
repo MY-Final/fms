@@ -510,3 +510,55 @@ type RelayRecharge struct {
 }
 
 func (RelayRecharge) TableName() string { return "relay_recharge" }
+
+type SiteRevenue struct {
+	Base
+	TenantID      int64               `gorm:"column:tenant_id"`
+	SiteName      string              `gorm:"column:site_name"`
+	Source        string              `gorm:"column:source"`
+	CustomerName  *string             `gorm:"column:customer_name"`
+	Amount        decimal.Decimal     `gorm:"column:amount"`
+	QuotaAmount   decimal.NullDecimal `gorm:"column:quota_amount"`
+	QuotaCurrency string              `gorm:"column:quota_currency"`
+	ReceivedTime  time.Time           `gorm:"column:received_time"`
+	PaymentMethod *string             `gorm:"column:payment_method"`
+	TradeNo       *string             `gorm:"column:trade_no"`
+	Status        string              `gorm:"column:status"`
+	Remark        *string             `gorm:"column:remark"`
+}
+
+func (SiteRevenue) TableName() string { return "site_revenue" }
+
+type SiteCheckinReward struct {
+	Base
+	TenantID      int64               `gorm:"column:tenant_id"`
+	SiteName      string              `gorm:"column:site_name"`
+	CheckinDate   time.Time           `gorm:"column:checkin_date"`
+	CustomerName  *string             `gorm:"column:customer_name"`
+	CheckinCount  int                 `gorm:"column:checkin_count"`
+	QuotaAmount   decimal.Decimal     `gorm:"column:quota_amount"`
+	QuotaCurrency string              `gorm:"column:quota_currency"`
+	RawQuota      *int64              `gorm:"column:raw_quota"`
+	EstimatedCost decimal.NullDecimal `gorm:"column:estimated_cost"`
+	Remark        *string             `gorm:"column:remark"`
+}
+
+func (SiteCheckinReward) TableName() string { return "site_checkin_reward" }
+
+type SiteOperatingCost struct {
+	Base
+	TenantID     int64           `gorm:"column:tenant_id"`
+	CostType     string          `gorm:"column:cost_type"`
+	Name         string          `gorm:"column:name"`
+	Provider     *string         `gorm:"column:provider"`
+	BillingCycle string          `gorm:"column:billing_cycle"`
+	Amount       decimal.Decimal `gorm:"column:amount"`
+	Currency     string          `gorm:"column:currency"`
+	CnyAmount    decimal.Decimal `gorm:"column:cny_amount"`
+	PaidDate     time.Time       `gorm:"column:paid_date"`
+	ExpireDate   *time.Time      `gorm:"column:expire_date"`
+	Status       string          `gorm:"column:status"`
+	Remark       *string         `gorm:"column:remark"`
+}
+
+func (SiteOperatingCost) TableName() string { return "site_operating_cost" }
