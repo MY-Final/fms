@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -221,9 +220,6 @@ export function SubscriptionFormDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑订阅" : "新增订阅"}</DialogTitle>
-          <DialogDescription>
-            金额按「原币金额 × 汇率 + 手续费」折算 CNY；每条缴费记录会保存当时的汇率与手续费快照。
-          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-6">
@@ -237,7 +233,7 @@ export function SubscriptionFormDialog({
                   placeholder="ChatGPT Plus"
                 />
               </Field>
-              <Field label="服务商" required hint="可从字典联想，也可以直接输入">
+              <Field label="服务商" required>
                 <Autocomplete
                   value={form.vendor}
                   onChange={(value) => update("vendor", value)}
@@ -279,7 +275,7 @@ export function SubscriptionFormDialog({
             </FormGrid>
           </FormSection>
 
-          <FormSection title="价格与周期" description="汇率按手动填写的值计算，默认 1">
+          <FormSection title="价格与周期">
             <FormGrid cols={3}>
               <Field label="计费周期">
                 <Select value={form.billingCycle} onValueChange={(value) => update("billingCycle", value)}>
@@ -314,7 +310,7 @@ export function SubscriptionFormDialog({
                   placeholder="CNY"
                 />
               </Field>
-              <Field label="汇率" hint="如 USD→CNY 6.7">
+              <Field label="汇率">
                 <Input
                   type="number"
                   min={0.0001}
@@ -344,7 +340,7 @@ export function SubscriptionFormDialog({
               <Field label="开始日期" required>
                 <DatePicker value={form.startDate} onChange={(value) => update("startDate", value)} />
               </Field>
-              <Field label="结束日期" hint={form.billingCycle === "LIFETIME" ? "买断不设置结束日期" : "留空按周期自动计算"}>
+              <Field label="结束日期">
                 <DatePicker
                   value={form.endDate}
                   disabled={form.billingCycle === "LIFETIME"}
@@ -424,7 +420,7 @@ export function SubscriptionFormDialog({
                 </div>
               </Field>
               {!editing && (
-                <Field label="同时记录首笔缴费" hint="价格或手续费大于 0 时生效">
+                <Field label="同时记录首笔缴费">
                   <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3">
                     <Switch checked={form.recordPayment} onCheckedChange={(value) => update("recordPayment", value)} />
                     <span className="text-[12px] text-muted-foreground">
