@@ -1,0 +1,263 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/robfig/cron/v3"
+	"gorm.io/gorm"
+
+	"fms-go/internal/asset"
+	"fms-go/internal/auth"
+	"fms-go/internal/bill"
+	"fms-go/internal/calendar"
+	"fms-go/internal/common/api"
+	cauth "fms-go/internal/common/auth"
+	appErrors "fms-go/internal/common/errors"
+	"fms-go/internal/common/id"
+	"fms-go/internal/common/trace"
+	"fms-go/internal/config"
+	"fms-go/internal/dict"
+	"fms-go/internal/note"
+	"fms-go/internal/platform/db"
+	"fms-go/internal/platform/mail"
+	"fms-go/internal/platform/redis"
+	"fms-go/internal/platform/storage"
+	"fms-go/internal/relay"
+	"fms-go/internal/shopping"
+	"fms-go/internal/subscription"
+	"fms-go/internal/system"
+	"fms-go/internal/tenant"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("load config failed", "error", err)
+		os.Exit(1)
+	}
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+
+	if err := db.EnsureDatabase(cfg.MySQL.DSN(), cfg.MySQL.Host, cfg.MySQL.Port,
+		cfg.MySQL.User, cfg.MySQL.Password, cfg.MySQL.Database); err != nil {
+		slog.Warn("ensure database failed", "error", err)
+	}
+	migrationsDir := env("MIGRATIONS_DIR", "migrations")
+	if err := migrate(cfg, migrationsDir); err != nil {
+		slog.Error("database migration failed", "error", err)
+		os.Exit(1)
+	}
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		slog.Info("migration completed")
+		return
+	}
+
+	gdb, err := db.Open(cfg.MySQL.DSN())
+	if err != nil {
+		slog.Error("open mysql failed", "error", err)
+		os.Exit(1)
+	}
+	rdb, err := redis.New(cfg.Redis.Addr(), cfg.Redis.Password, cfg.Redis.DB)
+	if err != nil {
+		slog.Error("open redis failed", "error", err)
+		os.Exit(1)
+	}
+	if err := id.Init(cfg.Snowflake.WorkerID, cfg.Snowflake.DatacenterID); err != nil {
+		slog.Error("init snowflake failed", "error", err)
+		os.Exit(1)
+	}
+
+	// platform services
+	storageMgr := storage.NewManager(cfg.Storage)
+	mailSvc := mail.New(gdb)
+	store := cauth.NewStore(rdb, cfg.TokenTTL)
+
+	// system / notification
+	mailConfigSvc := system.NewMailConfigService(gdb, mailSvc)
+	notifyConfigSvc := system.NewNotificationConfigService(gdb, mailSvc)
+	gotifyClient := system.NewGotifyClient()
+	notificationSvc := system.NewNotificationService(gdb, rdb, notifyConfigSvc, mailSvc, gotifyClient)
+	auditSvc := system.NewAuditService(gdb)
+
+	// tenant / auth
+	provisionSvc := tenant.NewProvisionService(gdb)
+	inviteSvc := tenant.NewInviteService(gdb)
+	memberSvc := tenant.NewMemberService(gdb)
+	roleSvc := tenant.NewRoleService(gdb)
+	tenantHandler := tenant.NewHandler(gdb, memberSvc, roleSvc, inviteSvc)
+	authSvc := auth.NewService(gdb, rdb, store, mailSvc, provisionSvc, inviteSvc, notificationSvc)
+	authHandler := auth.NewHandler(authSvc, inviteSvc)
+
+	// business modules
+	assetItemSvc := asset.NewItemService(gdb)
+	assetCategorySvc := asset.NewCategoryService(gdb)
+	assetLocationSvc := asset.NewLocationService(gdb)
+	attachmentSvc := asset.NewAttachmentService(gdb, assetItemSvc, storageMgr)
+	uploadSvc := asset.NewUploadService(gdb, assetItemSvc, storageMgr)
+	assetHandler := asset.NewHandler(gdb, assetItemSvc, assetCategorySvc, assetLocationSvc, attachmentSvc, uploadSvc)
+
+	subscriptionItemSvc := subscription.NewItemService(gdb)
+	subscriptionPaymentSvc := subscription.NewPaymentService(gdb, subscriptionItemSvc)
+	subscriptionHandler := subscription.NewHandler(gdb, subscriptionItemSvc, subscriptionPaymentSvc)
+
+	noteHandler := note.NewHandler(gdb, note.NewService(gdb))
+	calendarHandler := calendar.NewHandler(gdb, calendar.NewService(gdb))
+
+	shoppingSvc := shopping.NewService(gdb, assetItemSvc)
+	shoppingHandler := shopping.NewHandler(gdb, shoppingSvc)
+	billHandler := bill.NewHandler(gdb, bill.NewService(gdb))
+	relayHandler := relay.NewHandler(gdb, relay.NewService(gdb))
+	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
+
+	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc)
+
+	router := newRouter(cfg, gdb, store)
+	v1 := router.Group("/api/v1")
+	v1.GET("/health", system.Health(gdb, cfg.AppName))
+	authHandler.RegisterRoutes(v1)
+	tenantHandler.RegisterRoutes(v1)
+	assetHandler.RegisterRoutes(v1)
+	subscriptionHandler.RegisterRoutes(v1)
+	noteHandler.RegisterRoutes(v1)
+	calendarHandler.RegisterRoutes(v1)
+	shoppingHandler.RegisterRoutes(v1)
+	billHandler.RegisterRoutes(v1)
+	relayHandler.RegisterRoutes(v1)
+	dictHandler.RegisterRoutes(v1)
+	systemHandler.RegisterRoutes(v1)
+
+	// 每天 09:00（Asia/Shanghai）检查到期资产、订阅与账单。
+	loc, _ := time.LoadLocation("Asia/Shanghai")
+	scheduler := cron.New(cron.WithLocation(loc))
+	_, _ = scheduler.AddFunc("0 9 * * *", func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				slog.Error("每日到期提醒执行失败", "panic", recovered)
+			}
+		}()
+		notificationSvc.NotifyDailyReminders(false)
+	})
+	scheduler.Start()
+
+	server := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	go func() {
+		slog.Info("fms-go started", "addr", server.Addr, "env", cfg.Env)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("http server failed", "error", err)
+			os.Exit(1)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+	slog.Info("shutting down")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(ctx); err != nil {
+		slog.Warn("graceful shutdown failed", "error", err)
+	}
+	<-scheduler.Stop().Done()
+	_ = rdb.Close()
+}
+
+func migrate(cfg *config.Config, dir string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	exists, err := db.HasTable(ctx, cfg.MySQL.DSN(), "sys_user")
+	if err != nil {
+		return err
+	}
+	baseline := 0
+	if exists {
+		baseline = 10
+	}
+	// 已有库如果已经有 flyway 历史，Migrate 会以历史为准；baseline 只用于历史表为空的情况。
+	return db.Migrate(cfg.MySQL.DSN(), dir, baseline)
+}
+
+func newRouter(cfg *config.Config, gdb *gorm.DB, store *cauth.Store) *gin.Engine {
+	if cfg.Env == "dev" {
+		gin.SetMode(gin.DebugMode)
+	} else {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	router := gin.New()
+	router.MaxMultipartMemory = 32 << 20
+	router.Use(trace.Middleware())
+	router.Use(cors(cfg.CORSOrigin))
+	router.Use(gin.CustomRecovery(func(c *gin.Context, recovered any) {
+		slog.Error("panic recovered", "panic", recovered, "path", c.Request.URL.Path)
+		api.Fail(c, appErrors.New(appErrors.SystemError))
+		c.Abort()
+	}))
+	router.Use(requestLog())
+	router.Use(cauth.Middleware(store))
+	router.Use(system.OperationLog(gdb))
+	router.NoRoute(func(c *gin.Context) {
+		api.Fail(c, appErrors.New(appErrors.ResourceNotFound))
+	})
+	return router
+}
+
+func cors(origin string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		requestOrigin := c.GetHeader("Origin")
+		if requestOrigin != "" && (origin == "*" || requestOrigin == origin) {
+			c.Header("Access-Control-Allow-Origin", requestOrigin)
+			c.Header("Access-Control-Allow-Credentials", "true")
+		}
+		c.Header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+		c.Header("Access-Control-Allow-Headers", "Authorization,Content-Type,X-Requested-With,X-Trace-Id")
+		c.Header("Access-Control-Expose-Headers", "X-Trace-Id")
+		if c.Request.Method == http.MethodOptions {
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+		c.Next()
+	}
+}
+
+func env(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+// requestLog 每个请求一行结构化日志，带 traceId/userId/tenantId。
+func requestLog() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		session := cauth.SessionFrom(c)
+		var userID, tenantID int64
+		if session != nil {
+			userID = session.UserID
+			if session.TenantID != nil {
+				tenantID = *session.TenantID
+			}
+		}
+		slog.Info("http",
+			"traceId", trace.FromGin(c),
+			"userId", userID,
+			"tenantId", tenantID,
+			"method", c.Request.Method,
+			"path", c.Request.URL.Path,
+			"status", c.Writer.Status(),
+			"durationMs", time.Since(start).Milliseconds(),
+		)
+	}
+}

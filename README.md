@@ -1,0 +1,121 @@
+# FMS Go
+
+由旧 Java / Spring Boot 后端（`D:\SelfSpace\fms`）1:1 迁移而来的 Go 服务。前端仍使用旧仓库 `web/`，只改 API Base URL 即可连接。
+
+## 技术栈
+
+- Go 1.26+ / Gin
+- GORM + MySQL 8
+- Redis（不透明 token、验证码、登录失败计数、通知去重）
+- shopspring/decimal（金额/数量/汇率，禁止 float64）
+- minio-go v7（`StoragePort` 抽象，可扩展本地/OSS）
+- golang-migrate 风格的自研 Flyway 兼容迁移器（复用 V1-V10 脚本与 `flyway_schema_history`）
+
+## 快速开始
+
+```bash
+cp .env.example .env
+# 修改 MySQL / Redis / MinIO 配置
+make migrate     # 新建库：执行 V1-V10；已有库：自动 baseline 到 V10
+make run         # http://localhost:8080
+```
+
+默认管理员：`admin / Admin@123`（来自 V1 种子数据，请登录后立即修改）。
+
+前端只需要设置一个环境变量：
+
+```bash
+# 旧仓库 web/.env.local
+VITE_API_BASE=http://localhost:8080/api/v1
+```
+
+所有接口路径、字段名、错误码、分页结构、ID/金额/时间序列化规则保持不变。
+
+## 环境变量
+
+完整列表见 `.env.example`。最常用：
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `APP_ENV` | `dev` | `dev` 开启 Gin debug，其他值为 release |
+| `PORT` | `8080` | HTTP 端口 |
+| `MYSQL_HOST/PORT/USER/PASSWORD/DATABASE` | `127.0.0.1:3306 root/root fms` | MySQL 8 |
+| `REDIS_HOST/PORT/DB` | `127.0.0.1:6379 db=1` | Redis |
+| `FMS_CORS_ORIGIN` | `http://localhost:5173` | 允许的前端 Origin |
+| `FMS_STORAGE_PROVIDER` | `MINIO` | 当前只实现 MinIO |
+| `FMS_STORAGE_MINIO_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET` | 空 | MinIO；凭证为空时附件接口返回 2908，但服务照常启动 |
+| `SNOWFLAKE_WORKER_ID/DATACENTER_ID` | `1/1` | 多实例部署必须每个实例不同 |
+| `MIGRATIONS_DIR` | `migrations` | 迁移脚本目录 |
+
+## 数据库迁移
+
+- 新库：按 `V1__baseline.sql` … `V10__relay_recharge.sql` 顺序执行，保留全部种子数据。
+- 已有库（表已存在但 `flyway_schema_history` 为空）：自动写入 baseline V10，**不会重复执行 V1-V10**。
+- 已有库已有 Flyway 历史：按历史继续，缺失版本自动补齐；已执行脚本的 checksum 不一致会直接报错。
+- 以后新增迁移从 `V11__xxx.sql` 开始，禁止修改已执行脚本。
+- 迁移器使用 MySQL `GET_LOCK('fms:migrate')` 串行化，支持多实例同时启动。
+
+```bash
+# 只执行迁移后退出
+go run ./cmd/api migrate
+```
+
+## 测试
+
+```bash
+make test                 # 单元测试 + 契约测试
+make integration-test     # 真实 MySQL（默认 127.0.0.1 root/root，库 fms_go_it）
+go vet ./...
+```
+
+集成测试会重建 `fms_go_it` 数据库，不会碰生产库；可通过 `IT_MYSQL_*` 覆盖连接信息。集成测试覆盖：
+
+- 租户自动注入、A/B 租户隔离、缺租户 2202、`ignore` 跨租户
+- 逻辑删除 scope
+- OWNER / VIEWER 权限矩阵与 SELF 数据范围
+
+## 目录结构
+
+```
+cmd/api                 启动入口（HTTP + 定时任务 + 优雅退出）
+internal/common         统一响应、错误码、ID/Decimal/时间、auth、trace、tenant scope
+internal/platform       MySQL / Redis / MinIO / Resend
+internal/auth           登录、切租户、注册、找回密码、邀请接受
+internal/tenant         成员、角色、邀请、租户初始化
+internal/asset          资产、分类、位置、流水、附件、分片上传
+internal/subscription   订阅、缴费、汇率、统计
+internal/note           笔记
+internal/calendar       日程/任务
+internal/shopping       购物/补货清单
+internal/bill           周期账单/缴费
+internal/relay          中转充值台账
+internal/dict           租户字典
+internal/system         邮件、通知、审计日志、健康检查
+migrations              Flyway 兼容 V1-V10
+docs/                   兼容清单、旧仓库契约基线
+test/integration        集成测试（build tag: integration）
+```
+
+## 行为约定
+
+- 统一响应 `code/message/data/timestamp/traceId`，响应头 `X-Trace-Id` 与响应体 `traceId` 一致。
+- 未登录 HTTP 401 + 1001；无权限 HTTP 403 + 1002；路由不存在 HTTP 404 + 404；其他错误 HTTP 200 + 业务码。
+- 雪花 ID 的 JSON 形式为字符串；金额/数量/汇率为 JSON number；时间 `yyyy-MM-dd HH:mm:ss`，日期 `yyyy-MM-dd`。
+- 空列表返回 `[]`；可空字段保留字段名并返回 `null`。
+- 多租户由 GORM callback 统一注入 `tenant_id`，业务代码不手写租户条件；无租户上下文返回 2202。
+- 密码/API Key/Gotify Token/验证码不会写入日志或操作日志摘要。
+- 邮件关闭时注册/找回密码验证码只写日志，开发流程可继续。
+
+## 前端联调检查
+
+1. 启动 MySQL / Redis / MinIO，执行 `make migrate && make run`。
+2. 旧前端设置 `VITE_API_BASE=http://localhost:8080/api/v1`，不需要改任何页面代码。
+3. 用 `admin / Admin@123` 登录；登录、切租户、资产、订阅、笔记、日程、购物、账单、中转充值、成员角色、字典、设置、日志、概览均走原有接口。
+4. 浏览器 Network 里检查：ID 是字符串、金额是数字、时间格式、分页字段、401/403 行为与旧后端一致。
+
+## 已知差异
+
+- 旧后端未运行，`docs/legacy/openapi.json` 未能抓取；契约由 Controller / DTO / VO / 前端类型交叉核对。
+- 全天日程在服务端按需求归零到 `00:00:00` / `23:59:59`（旧 Service 未显式处理，前端无感知）。
+- 内置字典项沿用旧行为：可改名称/颜色/排序/状态，只禁止删除（与旧前端文案一致）。
+- 旧后端没有平台 Controller、资产导入导出 Controller，本次不新增接口。
