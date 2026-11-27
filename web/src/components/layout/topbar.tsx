@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import {
   Building2,
@@ -5,7 +6,11 @@ import {
   ChevronDown,
   LogOut,
   Menu,
+  Monitor,
+  Moon,
+  Search,
   Settings,
+  Sun,
   UserRound,
 } from "lucide-react"
 import { useLocation, useNavigate } from "react-router-dom"
@@ -21,11 +26,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { CommandPalette } from "@/components/layout/command-palette"
 import { SidebarContent } from "@/components/layout/sidebar"
 import { myTenants } from "@/api/auth"
 import { navGroups } from "@/lib/constants"
 import { useAuth } from "@/lib/auth"
 import { initialsOf } from "@/lib/format"
+import { useTheme } from "@/lib/theme"
 
 function currentRoute(pathname: string) {
   for (const group of navGroups) {
@@ -40,9 +47,12 @@ function currentRoute(pathname: string) {
 
 export function Topbar() {
   const { user, logout, switchTenant, hasPermission } = useAuth()
+  const { theme, resolvedTheme, setTheme } = useTheme()
   const navigate = useNavigate()
   const location = useLocation()
   const route = currentRoute(location.pathname)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
 
   const tenantsQuery = useQuery({
     queryKey: ["my-tenants"],
@@ -67,14 +77,14 @@ export function Topbar() {
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md lg:px-7">
-      <Sheet>
+      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
         <SheetTrigger asChild>
           <Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="打开菜单">
             <Menu />
           </Button>
         </SheetTrigger>
         <SheetContent side="left" className="w-[270px] p-0">
-          <SidebarContent onNavigate={() => undefined} />
+          <SidebarContent onNavigate={() => setMobileNavOpen(false)} />
         </SheetContent>
       </Sheet>
 
@@ -85,6 +95,44 @@ export function Topbar() {
       </div>
 
       <div className="ml-auto flex items-center gap-1.5">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-2 px-2.5 text-[12px] font-normal text-muted-foreground"
+          onClick={() => setCommandOpen(true)}
+        >
+          <Search className="size-3.5" />
+          <span className="hidden md:inline">搜索或跳转…</span>
+          <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground md:inline-block">
+            ⌘K
+          </kbd>
+        </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="切换主题">
+              {resolvedTheme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-[150px]">
+            <DropdownMenuLabel>外观主题</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => setTheme("light")}>
+              <Sun />
+              <span className="flex-1">浅色</span>
+              {theme === "light" && <Check className="size-3.5 text-primary" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setTheme("dark")}>
+              <Moon />
+              <span className="flex-1">深色</span>
+              {theme === "dark" && <Check className="size-3.5 text-primary" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setTheme("system")}>
+              <Monitor />
+              <span className="flex-1">跟随系统</span>
+              {theme === "system" && <Check className="size-3.5 text-primary" />}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="h-8 gap-2 px-2.5 font-normal">
@@ -162,6 +210,7 @@ export function Topbar() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
     </header>
   )
 }

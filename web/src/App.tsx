@@ -7,6 +7,7 @@ import { SplashScreen } from "@/components/layout/splash"
 import { ConfirmProvider } from "@/components/shared/confirm-dialog"
 import { Toaster } from "@/components/ui/sonner"
 import { AuthProvider, useAuth } from "@/lib/auth"
+import { ThemeProvider } from "@/lib/theme"
 import { LoginPage } from "@/pages/auth/login-page"
 import { RegisterPage } from "@/pages/auth/register-page"
 import { SelectTenantPage } from "@/pages/auth/select-tenant-page"
@@ -75,9 +76,10 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <AuthProvider>
           <ConfirmProvider>
             <Routes>
               <Route
@@ -134,6 +136,7 @@ export default function App() {
           </ConfirmProvider>
         </AuthProvider>
       </BrowserRouter>
-    </QueryClientProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   )
 }
