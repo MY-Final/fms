@@ -23,6 +23,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid, FormSection } from "@/components/shared/form"
+import { DatePicker } from "@/components/shared/date-picker"
 import {
   billingCycleLabels,
   permissionCodes,
@@ -351,14 +352,13 @@ export function SubscriptionFormDialog({
                 />
               </Field>
               <Field label="开始日期" required>
-                <Input type="date" value={form.startDate} onChange={(event) => update("startDate", event.target.value)} />
+                <DatePicker value={form.startDate} onChange={(value) => update("startDate", value)} />
               </Field>
               <Field label="结束日期" hint={form.billingCycle === "LIFETIME" ? "买断不设置结束日期" : "留空按周期自动计算"}>
-                <Input
-                  type="date"
+                <DatePicker
                   value={form.endDate}
                   disabled={form.billingCycle === "LIFETIME"}
-                  onChange={(event) => update("endDate", event.target.value)}
+                  onChange={(value) => update("endDate", value)}
                 />
               </Field>
               <Field label="席位数">

@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid } from "@/components/shared/form"
+import { DateTimePicker } from "@/components/shared/date-picker"
 import { relayStatusLabels } from "@/lib/constants"
 import { useDictionary } from "@/lib/dict"
 import { datetimeInputValue, formatMoney, nowLocalInput, toNumber } from "@/lib/format"
@@ -189,7 +190,7 @@ export function RelayFormDialog({
               </div>
             </Field>
             <Field label="充值时间" required>
-              <Input type="datetime-local" value={paidTime} onChange={(event) => setPaidTime(event.target.value)} />
+              <DateTimePicker value={paidTime} onChange={setPaidTime} />
             </Field>
             <Field label="状态">
               <Select value={status} onValueChange={setStatus}>

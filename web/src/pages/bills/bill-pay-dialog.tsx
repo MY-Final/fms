@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid } from "@/components/shared/form"
+import { DatePicker } from "@/components/shared/date-picker"
 import { useDictionary } from "@/lib/dict"
 import { formatDate, todayIso, toNumber } from "@/lib/format"
 import type { BillItemVO } from "@/types/bill"
@@ -94,7 +95,7 @@ export function BillPayDialog({
               <Input type="number" min={0.01} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
             </Field>
             <Field label="缴费日期">
-              <Input type="date" value={paidDate} onChange={(event) => setPaidDate(event.target.value)} />
+              <DatePicker value={paidDate} onChange={setPaidDate} />
             </Field>
             <Field label="缴费方式">
               <Select value={channel || "none"} onValueChange={(value) => setChannel(value === "none" ? "" : value)}>

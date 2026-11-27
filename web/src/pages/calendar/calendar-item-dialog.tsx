@@ -22,6 +22,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid, FormSection } from "@/components/shared/form"
+import { DateTimePicker } from "@/components/shared/date-picker"
 import {
   calendarPriorityLabels,
   calendarStatusLabels,
@@ -213,18 +214,10 @@ export function CalendarItemDialog({
           <FormSection title="时间">
             <FormGrid>
               <Field label="开始时间" required>
-                <Input
-                  type="datetime-local"
-                  value={form.startTime}
-                  onChange={(event) => update("startTime", event.target.value)}
-                />
+                <DateTimePicker value={form.startTime} onChange={(value) => update("startTime", value)} />
               </Field>
               <Field label="结束时间">
-                <Input
-                  type="datetime-local"
-                  value={form.endTime}
-                  onChange={(event) => update("endTime", event.target.value)}
-                />
+                <DateTimePicker value={form.endTime} onChange={(value) => update("endTime", value)} />
               </Field>
               <Field label="全天">
                 <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3">

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid, FormSection } from "@/components/shared/form"
+import { DatePicker } from "@/components/shared/date-picker"
 import { assetStatusOptions, assetStatusLabels } from "@/lib/constants"
 import { dateInputValue, formatMoney, toNumber } from "@/lib/format"
 import { flattenTree } from "@/lib/tree"
@@ -340,13 +341,13 @@ export function AssetFormDialog({
           <FormSection title="日期与状态" description="到期日进入临期提醒，保修日用于耐用品">
             <FormGrid cols={3}>
               <Field label="购买日期">
-                <Input type="date" value={form.purchaseDate} onChange={(event) => update("purchaseDate", event.target.value)} />
+                <DatePicker value={form.purchaseDate} onChange={(value) => update("purchaseDate", value)} />
               </Field>
               <Field label="保修截止">
-                <Input type="date" value={form.warrantyEnd} onChange={(event) => update("warrantyEnd", event.target.value)} />
+                <DatePicker value={form.warrantyEnd} onChange={(value) => update("warrantyEnd", value)} />
               </Field>
               <Field label="过期日期">
-                <Input type="date" value={form.expireDate} onChange={(event) => update("expireDate", event.target.value)} />
+                <DatePicker value={form.expireDate} onChange={(value) => update("expireDate", value)} />
               </Field>
               <Field label="购买渠道">
                 <Input value={form.purchaseChannel} onChange={(event) => update("purchaseChannel", event.target.value)} placeholder="京东 / 淘宝 / 线下" />

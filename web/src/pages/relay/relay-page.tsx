@@ -29,7 +29,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -50,6 +49,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
+import { DatePicker } from "@/components/shared/date-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { RelayFormDialog } from "@/pages/relay/relay-form-dialog"
@@ -217,18 +217,16 @@ export function RelayPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Input
-              type="date"
+            <DatePicker
               value={fromDate}
-              onChange={(event) => { setFromDate(event.target.value); setPage(1) }}
+              onChange={(value) => { setFromDate(value); setPage(1) }}
               className="w-[140px]"
               title="开始日期"
             />
             <span className="text-[11px] text-muted-foreground">至</span>
-            <Input
-              type="date"
+            <DatePicker
               value={toDate}
-              onChange={(event) => { setToDate(event.target.value); setPage(1) }}
+              onChange={(value) => { setToDate(value); setPage(1) }}
               className="w-[140px]"
               title="结束日期"
             />

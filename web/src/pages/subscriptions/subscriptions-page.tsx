@@ -32,7 +32,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -54,6 +53,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
+import { DatePicker } from "@/components/shared/date-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { SubscriptionDetailDialog } from "@/pages/subscriptions/subscription-detail-dialog"
@@ -421,21 +421,19 @@ export function SubscriptionsPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Input
-                  type="date"
+                <DatePicker
                   value={paymentFrom}
-                  onChange={(event) => {
-                    setPaymentFrom(event.target.value)
+                  onChange={(value) => {
+                    setPaymentFrom(value)
                     setPaymentPage(1)
                   }}
                   className="w-[140px]"
                   title="开始日期"
                 />
-                <Input
-                  type="date"
+                <DatePicker
                   value={paymentTo}
-                  onChange={(event) => {
-                    setPaymentTo(event.target.value)
+                  onChange={(value) => {
+                    setPaymentTo(value)
                     setPaymentPage(1)
                   }}
                   className="w-[140px]"

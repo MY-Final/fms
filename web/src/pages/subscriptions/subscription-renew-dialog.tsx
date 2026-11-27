@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid } from "@/components/shared/form"
+import { DatePicker } from "@/components/shared/date-picker"
 import { billingCycleLabels } from "@/lib/constants"
 import { useDictionary } from "@/lib/dict"
 import { formatMoney, todayIso, toNumber } from "@/lib/format"
@@ -123,7 +124,7 @@ export function SubscriptionRenewDialog({
               <Input type="number" min={0} step="0.01" value={fee} onChange={(event) => setFee(event.target.value)} />
             </Field>
             <Field label="缴费日期">
-              <Input type="date" value={paidDate} onChange={(event) => setPaidDate(event.target.value)} />
+              <DatePicker value={paidDate} onChange={setPaidDate} />
             </Field>
             <Field label="支付渠道">
               <Select value={channel || "none"} onValueChange={(value) => setChannel(value === "none" ? "" : value)}>

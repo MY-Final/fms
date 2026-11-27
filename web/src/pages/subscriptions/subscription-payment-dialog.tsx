@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid } from "@/components/shared/form"
+import { DatePicker } from "@/components/shared/date-picker"
 import { useDictionary } from "@/lib/dict"
 import { dateInputValue, formatMoney, todayIso, toNumber } from "@/lib/format"
 import type { SubscriptionItemVO, SubscriptionPaymentVO } from "@/types/subscription"
@@ -188,7 +189,7 @@ export function SubscriptionPaymentDialog({
               <Input type="number" min={0} step="0.01" value={fee} onChange={(event) => setFee(event.target.value)} />
             </Field>
             <Field label="支付日期" required>
-              <Input type="date" value={paidDate} onChange={(event) => setPaidDate(event.target.value)} />
+              <DatePicker value={paidDate} onChange={setPaidDate} />
             </Field>
             <Field label="支付渠道">
               <Select value={channel || "none"} onValueChange={(value) => setChannel(value === "none" ? "" : value)}>
@@ -206,10 +207,10 @@ export function SubscriptionPaymentDialog({
               </Select>
             </Field>
             <Field label="周期开始">
-              <Input type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} />
+              <DatePicker value={periodStart} onChange={setPeriodStart} />
             </Field>
             <Field label="周期结束">
-              <Input type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} />
+              <DatePicker value={periodEnd} onChange={setPeriodEnd} />
             </Field>
           </FormGrid>
 

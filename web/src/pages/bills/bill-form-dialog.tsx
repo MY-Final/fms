@@ -22,6 +22,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FormGrid } from "@/components/shared/form"
+import { DatePicker } from "@/components/shared/date-picker"
 import { billCycleLabels } from "@/lib/constants"
 import { useDictionary } from "@/lib/dict"
 import { dateInputValue, todayIso, toNumber } from "@/lib/format"
@@ -165,7 +166,7 @@ export function BillFormDialog({
               </Select>
             </Field>
             <Field label="下次到期日" required>
-              <Input type="date" value={nextDueDate} onChange={(event) => setNextDueDate(event.target.value)} />
+              <DatePicker value={nextDueDate} onChange={setNextDueDate} />
             </Field>
             <Field label="提前提醒天数">
               <Input
