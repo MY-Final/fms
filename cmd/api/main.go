@@ -86,6 +86,7 @@ func main() {
 	gotifyClient := system.NewGotifyClient()
 	notificationSvc := system.NewNotificationService(gdb, rdb, notifyConfigSvc, mailSvc, gotifyClient)
 	auditSvc := system.NewAuditService(gdb)
+	syncConfigSvc := system.NewSyncConfigService(gdb, cfg.EncryptionKey)
 
 	// tenant / auth
 	provisionSvc := tenant.NewProvisionService(gdb)
@@ -118,9 +119,10 @@ func main() {
 	revenueHandler := relay.NewRevenueHandler(gdb, relay.NewRevenueService(gdb))
 	checkinHandler := relay.NewCheckinHandler(gdb, relay.NewCheckinService(gdb))
 	costHandler := relay.NewCostHandler(gdb, relay.NewCostService(gdb))
+	relaySyncHandler := relay.NewSyncHandler(gdb, relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc}))
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
 
-	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc)
+	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc, syncConfigSvc)
 
 	router := newRouter(cfg, gdb, store)
 	v1 := router.Group("/api/v1")
@@ -137,6 +139,7 @@ func main() {
 	revenueHandler.RegisterRoutes(v1)
 	checkinHandler.RegisterRoutes(v1)
 	costHandler.RegisterRoutes(v1)
+	relaySyncHandler.RegisterRoutes(v1)
 	dictHandler.RegisterRoutes(v1)
 	systemHandler.RegisterRoutes(v1)
 
@@ -266,4 +269,26 @@ func requestLog() gin.HandlerFunc {
 			"durationMs", time.Since(start).Milliseconds(),
 		)
 	}
+}
+
+type syncConfigAdapter struct {
+	svc *system.SyncConfigService
+}
+
+func (a syncConfigAdapter) DecryptedConfig(ctx context.Context) (relay.SyncCredentials, error) {
+	creds, err := a.svc.DecryptedConfig(ctx)
+	if err != nil {
+		return relay.SyncCredentials{}, err
+	}
+	return relay.SyncCredentials{
+		SiteName:      creds.SiteName,
+		BaseURL:       creds.BaseURL,
+		AccessToken:   creds.AccessToken,
+		APIUserID:     creds.APIUserID,
+		ExcludedUsers: creds.ExcludedUsers,
+	}, nil
+}
+
+func (a syncConfigAdapter) RecordSyncResult(ctx context.Context, status, message string) {
+	a.svc.RecordSyncResult(ctx, status, message)
 }
