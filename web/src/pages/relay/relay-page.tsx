@@ -50,6 +50,7 @@ import { SearchInput } from "@/components/shared/search-input"
 import { DatePicker } from "@/components/shared/date-picker"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { RelayFormDialog } from "@/pages/relay/relay-form-dialog"
+import { RelayInventoryPanel } from "@/pages/relay/inventory-panel"
 import {
   PaymentChannelBadge,
   PlatformBadge,
@@ -169,6 +170,8 @@ export function RelayPage() {
         records={analyticsQuery.data?.records ?? []}
         loading={analyticsQuery.isLoading}
       />
+
+      <RelayInventoryPanel canEdit={canEdit} />
 
       <Card className="gap-0 py-0">
         <div className="flex flex-col gap-3 border-b border-border p-4">

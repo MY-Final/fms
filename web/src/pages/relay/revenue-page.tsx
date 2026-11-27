@@ -5,6 +5,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  RefreshCw,
   SearchX,
   Trash2,
 } from "lucide-react"
@@ -16,6 +17,7 @@ import {
   fetchSiteRevenuePage,
   fetchSiteRevenueSites,
   fetchSiteRevenueStats,
+  syncSiteRevenues,
 } from "@/api/relay"
 import { DatePicker } from "@/components/shared/date-picker"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -91,6 +93,21 @@ export function RevenuePage() {
   const canAdd = hasPermission(permissionCodes.revenueAdd)
   const canEdit = hasPermission(permissionCodes.revenueEdit)
   const canDelete = hasPermission(permissionCodes.revenueDelete)
+  const canSync = hasPermission(permissionCodes.relaySync)
+
+  const syncMutation = useMutation({
+    mutationFn: syncSiteRevenues,
+    onSuccess: (res) => {
+      toast.success(
+        `同步完成：新增 ${res.inserted} 条，跳过重复 ${res.skippedDuplicate} 条` +
+          (res.skippedExcluded > 0 ? `，排除内部账号 ${res.skippedExcluded} 条` : "")
+      )
+      queryClient.invalidateQueries({ queryKey: ["site-revenues"] })
+      queryClient.invalidateQueries({ queryKey: ["site-revenue-stats"] })
+      queryClient.invalidateQueries({ queryKey: ["site-revenue-sites"] })
+      queryClient.invalidateQueries({ queryKey: ["site-revenue-analytics"] })
+    },
+  })
 
   useEffect(() => {
     if (searchParams.get("new") === "1" && canAdd) {
@@ -104,7 +121,19 @@ export function RevenuePage() {
   const sitesQuery = useQuery({ queryKey: ["relay-revenue-sites"], queryFn: fetchSiteRevenueSites })
   const analyticsQuery = useQuery({
     queryKey: ["relay-revenue-analytics"],
-    queryFn: () => fetchSiteRevenuePage({ current: 1, size: 200 }),
+    queryFn: async () => {
+      const first = await fetchSiteRevenuePage({ current: 1, size: 200 })
+      if (first.pages <= 1) return first
+      const rest = await Promise.all(
+        Array.from({ length: first.pages - 1 }, (_, i) =>
+          fetchSiteRevenuePage({ current: i + 2, size: 200 }),
+        ),
+      )
+      return {
+        ...first,
+        records: [first, ...rest].flatMap((p) => p.records),
+      }
+    },
     staleTime: 60_000,
   })
   const listQuery = useQuery({
@@ -155,10 +184,25 @@ export function RevenuePage() {
       <PageHeader
         title="站点收入"
         actions={
-          canAdd ? (
-            <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>
-              <Plus /> 登记收入
-            </Button>
+          (canSync || canAdd) ? (
+            <div className="flex items-center gap-2">
+              {canSync && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={syncMutation.isPending}
+                  onClick={() => syncMutation.mutate()}
+                >
+                  <RefreshCw className={cn("size-3.5", syncMutation.isPending && "animate-spin")} />
+                  {syncMutation.isPending ? "同步中…" : "同步数据"}
+                </Button>
+              )}
+              {canAdd && (
+                <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>
+                  <Plus /> 登记收入
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       />

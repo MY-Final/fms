@@ -4,7 +4,9 @@ import {
   BellRing,
   Building2,
   KeyRound,
+  Link2,
   Mail,
+  RefreshCw,
   Save,
   Send,
   ServerCog,
@@ -22,6 +24,7 @@ import {
   testGotify,
   updateNotificationConfig,
 } from "@/api/notification"
+import { fetchSyncConfig, testSyncConfig, updateSyncConfig } from "@/api/relay"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -49,6 +52,7 @@ export function SettingsPage() {
   const navigate = useNavigate()
   const canMail = hasPermission(permissionCodes.mailConfig)
   const canNotify = hasPermission(permissionCodes.notifyConfig)
+  const canSync = hasPermission(permissionCodes.syncConfig)
 
   const defaultTab = "account"
 
@@ -71,6 +75,11 @@ export function SettingsPage() {
           {canNotify && (
             <TabsTrigger value="notify">
               <BellRing className="size-3.5" /> 通知提醒
+            </TabsTrigger>
+          )}
+          {canSync && (
+            <TabsTrigger value="sync">
+              <RefreshCw className="size-3.5" /> 数据同步
             </TabsTrigger>
           )}
         </TabsList>
@@ -180,6 +189,11 @@ export function SettingsPage() {
         {canNotify && (
           <TabsContent value="notify">
             <NotificationSettings />
+          </TabsContent>
+        )}
+        {canSync && (
+          <TabsContent value="sync">
+            <SyncConfigCard />
           </TabsContent>
         )}
       </Tabs>
@@ -638,5 +652,206 @@ function TableHeaderRow() {
       <span className="text-center">邮件</span>
       <span className="text-center">Gotify</span>
     </div>
+  )
+}
+
+function SyncConfigCard() {
+  const queryClient = useQueryClient()
+  const { data: config, isLoading } = useQuery({
+    queryKey: ["system-sync-config"],
+    queryFn: fetchSyncConfig,
+  })
+
+  const [siteName, setSiteName] = useState("kunrouter")
+  const [baseUrl, setBaseUrl] = useState("")
+  const [accessToken, setAccessToken] = useState("")
+  const [apiUserId, setApiUserId] = useState("1")
+  const [excludedUsers, setExcludedUsers] = useState("final,final_test,bot")
+  const [clearToken, setClearToken] = useState(false)
+
+  useEffect(() => {
+    if (!config) return
+    setSiteName(config.siteName || "kunrouter")
+    setBaseUrl(config.baseUrl || "")
+    setApiUserId(config.apiUserId || "1")
+    setExcludedUsers(config.excludedUsers ?? "final,final_test,bot")
+    setAccessToken("")
+    setClearToken(false)
+  }, [config])
+
+  const saveMutation = useMutation({
+    mutationFn: updateSyncConfig,
+    onSuccess: () => {
+      toast.success("数据同步配置已加密保存")
+      setAccessToken("")
+      setClearToken(false)
+      queryClient.invalidateQueries({ queryKey: ["system-sync-config"] })
+    },
+  })
+
+  const testMutation = useMutation({
+    mutationFn: testSyncConfig,
+    onSuccess: (res) => {
+      toast.success(res.message || "站点连接成功")
+    },
+  })
+
+  if (isLoading || !config) {
+    return (
+      <Card>
+        <CardContent className="py-10 text-center text-[12px] text-muted-foreground">
+          加载数据同步配置…
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2">
+            <Link2 className="size-4 text-primary" /> 站点数据源配置（NewAPI / kunrouter）
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            <Badge variant={config.tokenConfigured ? "secondary" : "outline"}>
+              <ShieldCheck className="mr-1 size-3" />
+              {config.tokenConfigured ? "Token 已加密存储 (AES-256-GCM)" : "未配置 Token"}
+            </Badge>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="grid gap-5">
+        <FormSection
+          title="连接凭证"
+          description="Token 在写入数据库前使用 AES-256-GCM 二次加密存储，界面仅回显脱敏掩码。"
+        >
+          <FormGrid>
+            <Field label="站点 BaseURL" hint="例如 https://wcnmb.fun（不含末尾斜杠）">
+              <Input
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder="https://wcnmb.fun"
+              />
+            </Field>
+            <Field label="站点名称标识" hint="用于归属收入与签到记录，默认 kunrouter">
+              <Input
+                value={siteName}
+                onChange={(e) => setSiteName(e.target.value)}
+                placeholder="kunrouter"
+              />
+            </Field>
+          </FormGrid>
+
+          <FormGrid>
+            <Field
+              label="Access Token"
+              hint={
+                config.tokenConfigured && !clearToken
+                  ? `当前已配置：${config.tokenMasked}（留空则保持不变）`
+                  : "填写 NewAPI 管理员 Access Token"
+              }
+            >
+              <div className="flex gap-2">
+                <Input
+                  type="password"
+                  value={accessToken}
+                  onChange={(e) => {
+                    setAccessToken(e.target.value)
+                    if (e.target.value) setClearToken(false)
+                  }}
+                  placeholder={config.tokenConfigured ? "输入新 Token 以覆盖" : "输入 Access Token"}
+                />
+                {config.tokenConfigured && (
+                  <Button
+                    type="button"
+                    variant={clearToken ? "destructive" : "outline"}
+                    size="sm"
+                    onClick={() => {
+                      setClearToken(!clearToken)
+                      setAccessToken("")
+                    }}
+                  >
+                    {clearToken ? "撤销清空" : "清空"}
+                  </Button>
+                )}
+              </div>
+            </Field>
+            <Field label="New-Api-User" hint="NewAPI 管理接口请求头用户 ID，默认 1">
+              <Input
+                value={apiUserId}
+                onChange={(e) => setApiUserId(e.target.value)}
+                placeholder="1"
+              />
+            </Field>
+          </FormGrid>
+
+          <Field
+            label="排除内部测试账号"
+            hint="逗号分隔用户名（不区分大小写），站点收入同步时将自动跳过这些账号的记录"
+          >
+            <Input
+              value={excludedUsers}
+              onChange={(e) => setExcludedUsers(e.target.value)}
+              placeholder="final,final_test,bot"
+            />
+          </Field>
+        </FormSection>
+
+        {config.lastSyncMessage && (
+          <div className="rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 text-[12px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium">
+                最近同步状态：{config.lastSyncStatus === "SUCCESS" ? "成功" : "失败"}
+              </span>
+              {config.lastSyncAt && (
+                <span className="text-[11px] text-muted-foreground">
+                  {formatDateTime(config.lastSyncAt)}
+                </span>
+              )}
+            </div>
+            <div className="mt-1 text-muted-foreground">{config.lastSyncMessage}</div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={testMutation.isPending}
+            onClick={() =>
+              testMutation.mutate({
+                baseUrl: baseUrl.trim(),
+                accessToken: accessToken.trim() || undefined,
+                apiUserId: apiUserId.trim() || "1",
+              })
+            }
+          >
+            <ServerCog /> {testMutation.isPending ? "测试中…" : "测试连接"}
+          </Button>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] text-muted-foreground">
+              {config.updateTime ? `最后更新 ${formatDateTime(config.updateTime)}` : ""}
+            </span>
+            <Button
+              type="button"
+              disabled={saveMutation.isPending}
+              onClick={() =>
+                saveMutation.mutate({
+                  siteName: siteName.trim() || "kunrouter",
+                  baseUrl: baseUrl.trim(),
+                  accessToken: accessToken.trim() || undefined,
+                  clearToken,
+                  apiUserId: apiUserId.trim() || "1",
+                  excludedUsers: excludedUsers.trim(),
+                })
+              }
+            >
+              <Save /> {saveMutation.isPending ? "保存中…" : "保存配置"}
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   )
 }

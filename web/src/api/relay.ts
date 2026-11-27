@@ -90,3 +90,27 @@ export const updateSiteCost = (id: string, payload: SiteOperatingCostPayload) =>
 
 export const deleteSiteCost = (id: string) =>
   api.delete<void>(`/relay/costs/${id}`)
+
+export const fetchSyncConfig = () =>
+  api.get<import("@/types/relay").SyncConfigVO>("/system/sync")
+
+export const updateSyncConfig = (payload: import("@/types/relay").SyncConfigPayload) =>
+  api.put<void>("/system/sync", payload)
+
+export const testSyncConfig = (payload: { baseUrl?: string; accessToken?: string; apiUserId?: string }) =>
+  api.post<import("@/types/relay").SyncTestVO>("/system/sync/test", payload)
+
+export const syncSiteRevenues = () =>
+  api.post<import("@/types/relay").RevenueSyncResultVO>("/relay/revenues/sync")
+
+export const syncSiteCheckins = () =>
+  api.post<import("@/types/relay").CheckinSyncResultVO>("/relay/checkins/sync")
+
+export const syncRelayAll = () =>
+  api.post<import("@/types/relay").AllSyncResultVO>("/relay/sync")
+
+export const fetchRelayInventory = () =>
+  api.get<import("@/types/relay").InventoryOverviewVO>("/relay/inventory")
+
+export const upsertRelayInventory = (payload: import("@/types/relay").InventoryUpsertPayload) =>
+  api.put<void>("/relay/inventory", payload)

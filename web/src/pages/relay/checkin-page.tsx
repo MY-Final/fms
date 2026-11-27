@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  RefreshCw,
   SearchX,
   Trash2,
 } from "lucide-react"
@@ -28,6 +29,7 @@ import {
   fetchSiteCheckinPage,
   fetchSiteCheckinSites,
   fetchSiteCheckinStats,
+  syncSiteCheckins,
 } from "@/api/relay"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { DatePicker } from "@/components/shared/date-picker"
@@ -97,6 +99,20 @@ export function CheckinPage() {
   const canAdd = hasPermission(permissionCodes.checkinAdd)
   const canEdit = hasPermission(permissionCodes.checkinEdit)
   const canDelete = hasPermission(permissionCodes.checkinDelete)
+  const canSync = hasPermission(permissionCodes.relaySync)
+
+  const syncMutation = useMutation({
+    mutationFn: syncSiteCheckins,
+    onSuccess: (res) => {
+      toast.success(
+        `同步完成：汇总 ${res.daysSynced} 天 / ${res.matchedLogs} 人次签到（${formatQuota(res.totalQuota)} 🥚）`
+      )
+      queryClient.invalidateQueries({ queryKey: ["site-checkins"] })
+      queryClient.invalidateQueries({ queryKey: ["site-checkin-stats"] })
+      queryClient.invalidateQueries({ queryKey: ["site-checkin-sites"] })
+      queryClient.invalidateQueries({ queryKey: ["site-checkin-trend"] })
+    },
+  })
 
   useEffect(() => {
     setRangeDays(7)
@@ -203,10 +219,25 @@ export function CheckinPage() {
           </span>
         }
         actions={
-          canAdd ? (
-            <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>
-              <Plus /> 登记签到奖励
-            </Button>
+          (canSync || canAdd) ? (
+            <div className="flex items-center gap-2">
+              {canSync && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={syncMutation.isPending}
+                  onClick={() => syncMutation.mutate()}
+                >
+                  <RefreshCw className={cn("size-3.5", syncMutation.isPending && "animate-spin")} />
+                  {syncMutation.isPending ? "同步中…" : "同步数据"}
+                </Button>
+              )}
+              {canAdd && (
+                <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>
+                  <Plus /> 登记签到奖励
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       />

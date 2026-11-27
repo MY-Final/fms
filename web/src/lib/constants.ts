@@ -9,6 +9,7 @@ import {
   FileClock,
   Gift,
   LayoutDashboard,
+  LineChart,
   ListChecks,
   NotebookPen,
   Server,
@@ -67,6 +68,7 @@ export const navGroups: NavGroup[] = [
   {
     label: "经营",
     items: [
+      { label: "经营看板", to: "/relay/dashboard", icon: LineChart, permission: "relay:revenue:query" },
       { label: "中转充值", to: "/relay/recharges", icon: Coins, permission: "relay:recharge:query" },
       { label: "站点收入", to: "/relay/revenues", icon: CircleDollarSign, permission: "relay:revenue:query" },
       { label: "签到奖励", to: "/relay/checkins", icon: Gift, permission: "relay:checkin:query" },
@@ -347,4 +349,6 @@ export const permissionCodes = {
   logLogin: "system:log:login:query",
   mailConfig: "system:mail:config",
   notifyConfig: "system:notify:config",
+  syncConfig: "system:sync:config",
+  relaySync: "relay:sync:run",
 } as const

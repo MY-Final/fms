@@ -206,3 +206,97 @@ export interface SiteOperatingCostQuery {
   fromDate?: string
   toDate?: string
 }
+
+export interface SyncConfigVO {
+  siteName: string
+  provider: string
+  baseUrl: string
+  tokenMasked: string
+  tokenConfigured: boolean
+  apiUserId: string
+  excludedUsers: string
+  lastSyncAt?: string | null
+  lastSyncStatus?: string | null
+  lastSyncMessage?: string | null
+  updateTime: string
+}
+
+export interface SyncConfigPayload {
+  siteName?: string
+  baseUrl: string
+  accessToken?: string
+  clearToken?: boolean
+  apiUserId?: string
+  excludedUsers?: string
+}
+
+export interface SyncTestVO {
+  connected: boolean
+  userId: number
+  username: string
+  message: string
+}
+
+export interface RevenueSyncResultVO {
+  siteName: string
+  totalFetched: number
+  inserted: number
+  skippedDuplicate: number
+  skippedExcluded: number
+}
+
+export interface CheckinSyncResultVO {
+  siteName: string
+  totalLogs: number
+  matchedLogs: number
+  daysSynced: number
+  totalQuota: number
+}
+
+export interface AllSyncResultVO {
+  revenue: RevenueSyncResultVO
+  checkin: CheckinSyncResultVO
+}
+
+export interface InventoryItemVO {
+  platform: string
+  creditCurrency: string
+  purchasedCny: number
+  purchasedCredit: number
+  avgUnitCost?: number | null
+  remainingCredit: number
+  remainingCny: number
+  consumedCny: number
+  consumedRate: number
+  lowThresholdCny: number
+  isLowStock: boolean
+  configured: boolean
+  rechargeCount: number
+  lastPaidTime?: string | null
+  lastCheckedAt?: string | null
+  remark?: string | null
+}
+
+export interface InventorySummaryVO {
+  totalPurchasedCny: number
+  totalRemainingCny: number
+  totalConsumedCny: number
+  consumedRate: number
+  platformCount: number
+  configuredCount: number
+  lowStockCount: number
+}
+
+export interface InventoryOverviewVO {
+  summary: InventorySummaryVO
+  items: InventoryItemVO[]
+}
+
+export interface InventoryUpsertPayload {
+  platform: string
+  creditCurrency?: string
+  remainingCredit: number
+  remainingCny: number
+  lowThresholdCny?: number
+  remark?: string
+}
