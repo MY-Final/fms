@@ -562,3 +562,33 @@ type SiteOperatingCost struct {
 }
 
 func (SiteOperatingCost) TableName() string { return "site_operating_cost" }
+
+type RelaySyncConfig struct {
+	Base
+	TenantID        int64      `gorm:"column:tenant_id"`
+	SiteName        string     `gorm:"column:site_name"`
+	Provider        string     `gorm:"column:provider"`
+	BaseURL         string     `gorm:"column:base_url"`
+	AccessToken     *string    `gorm:"column:access_token"`
+	APIUserID       string     `gorm:"column:api_user_id"`
+	ExcludedUsers   string     `gorm:"column:excluded_users"`
+	LastSyncAt      *time.Time `gorm:"column:last_sync_at"`
+	LastSyncStatus  *string    `gorm:"column:last_sync_status"`
+	LastSyncMessage *string    `gorm:"column:last_sync_message"`
+}
+
+func (RelaySyncConfig) TableName() string { return "relay_sync_config" }
+
+type RelayPlatformInventory struct {
+	Base
+	TenantID        int64           `gorm:"column:tenant_id"`
+	Platform        string          `gorm:"column:platform"`
+	CreditCurrency  string          `gorm:"column:credit_currency"`
+	RemainingCredit decimal.Decimal `gorm:"column:remaining_credit"`
+	RemainingCny    decimal.Decimal `gorm:"column:remaining_cny"`
+	LowThresholdCny decimal.Decimal `gorm:"column:low_threshold_cny"`
+	LastCheckedAt   *time.Time      `gorm:"column:last_checked_at"`
+	Remark          *string         `gorm:"column:remark"`
+}
+
+func (RelayPlatformInventory) TableName() string { return "relay_platform_inventory" }

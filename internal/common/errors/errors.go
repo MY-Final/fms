@@ -152,6 +152,9 @@ var (
 	NotifySendFailed          = ErrorCode{5007, "通知发送失败"}
 	NotifyEmailNotConfigured  = ErrorCode{5008, "请先配置通知邮箱"}
 	NotifyEventInvalid        = ErrorCode{5009, "通知事件不合法"}
+	RelaySyncNotConfigured    = ErrorCode{5010, "请先在系统设置中配置站点 BaseURL 与 Token"}
+	RelaySyncURLInvalid       = ErrorCode{5011, "站点 BaseURL 格式不合法，请以 http:// 或 https:// 开头"}
+	RelaySyncFailed           = ErrorCode{5012, "站点数据同步失败"}
 )
 
 // BizError 是唯一允许业务代码抛出的错误类型。

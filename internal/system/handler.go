@@ -20,11 +20,12 @@ type Handler struct {
 	notify   *NotificationConfigService
 	notifier *NotificationService
 	audit    *AuditService
+	syncCfg  *SyncConfigService
 }
 
 func NewHandler(db *gorm.DB, mailSvc *MailConfigService, notifyConfig *NotificationConfigService,
-	notifier *NotificationService, audit *AuditService) *Handler {
-	return &Handler{db: db, mail: mailSvc, notify: notifyConfig, notifier: notifier, audit: audit}
+	notifier *NotificationService, audit *AuditService, syncCfg *SyncConfigService) *Handler {
+	return &Handler{db: db, mail: mailSvc, notify: notifyConfig, notifier: notifier, audit: audit, syncCfg: syncCfg}
 }
 
 func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
@@ -47,6 +48,14 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	logs := v1.Group("/system/logs")
 	logs.GET("/operations", opPerm, h.Operations)
 	logs.GET("/logins", loginPerm, h.Logins)
+
+	if h.syncCfg != nil {
+		syncPerm := cauth.RequirePermission(h.db, "system:sync:config")
+		syncGroup := v1.Group("/system/sync")
+		syncGroup.GET("", syncPerm, h.GetSyncConfig)
+		syncGroup.PUT("", syncPerm, h.UpdateSyncConfig)
+		syncGroup.POST("/test", syncPerm, h.TestSyncConfig)
+	}
 }
 
 func Health(db *gorm.DB, appName string) gin.HandlerFunc {
@@ -321,4 +330,47 @@ func parseDateQuery(c *gin.Context, name string) (*api.Date, bool) {
 	}
 	date := api.Date{Time: parsed}
 	return &date, true
+}
+
+func (h *Handler) GetSyncConfig(c *gin.Context) {
+	vo, err := h.syncCfg.Get(c.Request.Context())
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, vo)
+}
+
+func (h *Handler) UpdateSyncConfig(c *gin.Context) {
+	var dto SyncConfigUpdateDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(dto.SiteName, 100, "站点名称最多 100 个字符") },
+		func() string { return web.MaxLen(dto.BaseURL, 255, "BaseURL 最多 255 个字符") },
+		func() string { return web.MaxLen(dto.AccessToken, 512, "Token 最多 512 个字符") },
+		func() string { return web.MaxLen(dto.APIUserID, 64, "User ID 最多 64 个字符") },
+		func() string { return web.MaxLen(dto.ExcludedUsers, 500, "排除账号最多 500 个字符") },
+	) {
+		return
+	}
+	if err := h.syncCfg.Update(c.Request.Context(), dto); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) TestSyncConfig(c *gin.Context) {
+	var dto SyncTestDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	vo, err := h.syncCfg.TestConnection(c.Request.Context(), dto)
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, vo)
 }

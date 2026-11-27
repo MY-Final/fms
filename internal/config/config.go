@@ -18,8 +18,9 @@ type Config struct {
 	Redis      RedisConfig
 	Storage    StorageConfig
 	Snowflake  SnowflakeConfig
-	CORSOrigin string
-	TokenTTL   time.Duration
+	CORSOrigin    string
+	TokenTTL      time.Duration
+	EncryptionKey string
 }
 
 type MySQLConfig struct {
@@ -89,8 +90,9 @@ func Load() (*Config, error) {
 		Port:       env("PORT", "8080"),
 		Env:        env("APP_ENV", "dev"),
 		Timezone:   timezone,
-		CORSOrigin: env("FMS_CORS_ORIGIN", "http://localhost:5173"),
-		TokenTTL:   durationEnv("FMS_TOKEN_TTL", 30*24*time.Hour),
+		CORSOrigin:    env("FMS_CORS_ORIGIN", "http://localhost:5173"),
+		TokenTTL:      durationEnv("FMS_TOKEN_TTL", 30*24*time.Hour),
+		EncryptionKey: env("FMS_ENCRYPTION_KEY", env("FMS_SECRET_KEY", "fms-default-aes-key-"+env("MYSQL_PASSWORD", "root"))),
 		MySQL: MySQLConfig{
 			Host:     env("MYSQL_HOST", "127.0.0.1"),
 			Port:     env("MYSQL_PORT", "3306"),
