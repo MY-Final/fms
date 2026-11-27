@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Download,
   ExternalLink,
+  Eye,
   FileText,
   Loader2,
   Paperclip,
@@ -98,6 +99,7 @@ export function AssetDetailDialog({
   const [status, setStatus] = useState("IN_USE")
   const [statusRemark, setStatusRemark] = useState("")
   const [uploadState, setUploadState] = useState<UploadState>(null)
+  const [previewing, setPreviewing] = useState<AttachmentVO | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const detailQuery = useQuery({
@@ -372,9 +374,7 @@ export function AssetDetailDialog({
               <TabsContent value="attachments">
                 <div className="grid gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-[12px] text-muted-foreground">
-                      支持发票、实拍图、说明书等；小文件直传，大文件自动 5MB 分片。单文件最大 2GB。
-                    </div>
+                    <div className="text-[12px] text-muted-foreground">单文件最大 2GB</div>
                     {canUpload && (
                       <>
                         <input
@@ -414,46 +414,74 @@ export function AssetDetailDialog({
                     <EmptyState icon={Paperclip} title="暂无附件" description="上传发票、照片或说明书，文件会以预签名地址访问。" />
                   ) : (
                     <div className="divide-y divide-border rounded-xl border border-border">
-                      {(attachmentsQuery.data ?? []).map((attachment) => (
-                        <div key={attachment.id} className="flex items-center gap-3 px-4 py-3">
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                            <Paperclip className="size-4" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[13px] font-medium">{attachment.fileName}</div>
-                            <div className="mt-0.5 text-[10px] text-muted-foreground">
-                              {formatBytes(attachment.fileSize)} · {formatDateTime(attachment.createTime)}
+                      {(attachmentsQuery.data ?? []).map((attachment) => {
+                        const isImage = isImageAttachment(attachment)
+                        return (
+                          <div key={attachment.id} className="flex items-center gap-3 px-4 py-3">
+                            {isImage && attachment.url ? (
+                              <button
+                                type="button"
+                                className="size-10 shrink-0 overflow-hidden rounded-lg border border-border bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                title="预览图片"
+                                onClick={() => setPreviewing(attachment)}
+                              >
+                                <img
+                                  src={attachment.url}
+                                  alt={attachment.fileName}
+                                  loading="lazy"
+                                  className="size-full object-cover"
+                                />
+                              </button>
+                            ) : (
+                              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                <Paperclip className="size-4" />
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[13px] font-medium">{attachment.fileName}</div>
+                              <div className="mt-0.5 text-[10px] text-muted-foreground">
+                                {formatBytes(attachment.fileSize)} · {formatDateTime(attachment.createTime)}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {isImage && attachment.url ? (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  title="预览"
+                                  onClick={() => setPreviewing(attachment)}
+                                >
+                                  <Eye />
+                                </Button>
+                              ) : attachment.url ? (
+                                <Button variant="ghost" size="icon-sm" asChild title="打开">
+                                  <a href={attachment.url} target="_blank" rel="noreferrer">
+                                    <ExternalLink />
+                                  </a>
+                                </Button>
+                              ) : null}
+                              {attachment.downloadUrl && (
+                                <Button variant="ghost" size="icon-sm" asChild title="下载">
+                                  <a href={attachment.downloadUrl} target="_blank" rel="noreferrer">
+                                    <Download />
+                                  </a>
+                                </Button>
+                              )}
+                              {canDeleteAttachment && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="text-muted-foreground hover:text-destructive"
+                                  title="删除"
+                                  onClick={() => void handleAttachmentDelete(attachment)}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1">
-                            {attachment.url && (
-                              <Button variant="ghost" size="icon-sm" asChild title="预览">
-                                <a href={attachment.url} target="_blank" rel="noreferrer">
-                                  <ExternalLink />
-                                </a>
-                              </Button>
-                            )}
-                            {attachment.downloadUrl && (
-                              <Button variant="ghost" size="icon-sm" asChild title="下载">
-                                <a href={attachment.downloadUrl} target="_blank" rel="noreferrer">
-                                  <Download />
-                                </a>
-                              </Button>
-                            )}
-                            {canDeleteAttachment && (
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                className="text-muted-foreground hover:text-destructive"
-                                title="删除"
-                                onClick={() => void handleAttachmentDelete(attachment)}
-                              >
-                                <Trash2 />
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   )}
                 </div>
@@ -498,8 +526,41 @@ export function AssetDetailDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={Boolean(previewing)} onOpenChange={(open) => (!open ? setPreviewing(null) : undefined)}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 sm:max-w-5xl">
+          <DialogHeader className="border-b border-border px-5 py-4 pr-12">
+            <DialogTitle className="truncate text-[15px]">{previewing?.fileName}</DialogTitle>
+          </DialogHeader>
+          <div className="grid min-h-[280px] place-items-center overflow-auto bg-muted/30 p-4">
+            {previewing?.url && (
+              <img
+                src={previewing.url}
+                alt={previewing.fileName}
+                className="max-h-[70vh] max-w-full rounded-md object-contain"
+              />
+            )}
+          </div>
+          <DialogFooter className="border-t border-border px-5 py-3">
+            {previewing?.downloadUrl && (
+              <Button variant="outline" asChild>
+                <a href={previewing.downloadUrl} target="_blank" rel="noreferrer">
+                  <Download /> 下载
+                </a>
+              </Button>
+            )}
+            <Button onClick={() => setPreviewing(null)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
+}
+
+function isImageAttachment(attachment: AttachmentVO) {
+  const contentType = attachment.contentType?.toLowerCase() ?? ""
+  if (contentType.startsWith("image/")) return true
+  return /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(attachment.fileName)
 }
 
 function StockLogRow({ log }: { log: StockLogVO }) {
