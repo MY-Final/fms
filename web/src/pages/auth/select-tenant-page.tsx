@@ -90,7 +90,7 @@ export function SelectTenantPage() {
                   switchMutation.mutate(tenant.tenantId)
                 }}
                 className={[
-                  "group relative flex flex-col rounded-xl border bg-card p-5 text-left transition-all",
+                  "group relative flex flex-col rounded-xl border bg-card p-5 text-left transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5",
                   "hover:border-primary/30 hover:shadow-[0_8px_30px_rgba(15,23,42,0.06)]",
                   current ? "border-primary/35 ring-1 ring-primary/15" : "border-border",
                 ].join(" ")}

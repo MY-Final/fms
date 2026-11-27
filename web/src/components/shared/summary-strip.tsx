@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 type SummaryItem = {
@@ -14,9 +15,11 @@ type SummaryItem = {
 
 export function SummaryStrip({
   items,
+  loading = false,
   className,
 }: {
   items: SummaryItem[]
+  loading?: boolean
   className?: string
 }) {
   return (
@@ -29,8 +32,17 @@ export function SummaryStrip({
     >
       {items.map((item, index) => {
         const Icon = item.icon
-        const content = (
-          <>
+        const content = loading ? (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-3 w-16" />
+              {Icon && <Skeleton className="size-4 rounded" />}
+            </div>
+            <Skeleton className="h-7 w-24" />
+            <Skeleton className="h-3 w-28" />
+          </div>
+        ) : (
+          <div className="animate-content-enter">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                 {item.label}
@@ -48,11 +60,12 @@ export function SummaryStrip({
               {item.value}
             </div>
             {item.hint && <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.hint}</div>}
-          </>
+          </div>
         )
         const classes = cn(
           "min-w-0 px-5 py-4 text-left",
-          index > 0 && "border-l border-border",
+          index % 2 === 1 && "border-l border-border",
+          index > 0 && "lg:border-l lg:border-border",
           index >= 2 && "border-t border-border lg:border-t-0",
           item.onClick && "transition-colors hover:bg-muted/35",
         )

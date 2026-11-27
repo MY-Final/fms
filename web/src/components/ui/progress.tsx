@@ -15,8 +15,8 @@ function Progress({
       {...props}
     >
       <div
-        className="h-full rounded-full bg-primary transition-all duration-300"
-        style={{ width: `${percent}%` }}
+        className="h-full w-full rounded-full bg-primary transition-transform duration-300 ease-out will-change-transform"
+        style={{ transform: `translate3d(-${100 - percent}%, 0, 0)` }}
       />
     </div>
   )
