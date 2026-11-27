@@ -1,0 +1,9 @@
+.env
+bin/
+logs/
+*.log
+*.exe
+.DS_Store
+.idea/
+.vscode/
+tmp/

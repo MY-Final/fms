@@ -1,0 +1,33 @@
+import { api } from './http'
+import type {
+  CurrentUserVO,
+  InvitePreviewVO,
+  LoginPayload,
+  LoginVO,
+  RegisterPayload,
+  TenantVO,
+} from '@/types/api'
+
+export const login = (payload: LoginPayload) => api.post<LoginVO>('/auth/login', payload)
+
+export const register = (payload: RegisterPayload) => api.post<LoginVO>('/auth/register', payload)
+
+export const sendRegisterCode = (email: string) =>
+  api.post<void>('/auth/register/code', { email })
+
+export const sendResetCode = (email: string) => api.post<void>('/auth/password/code', { email })
+
+export const me = () => api.get<CurrentUserVO>('/auth/me')
+
+export const myTenants = () => api.get<TenantVO[]>('/auth/tenants')
+
+export const switchTenant = (tenantId: string) =>
+  api.post<LoginVO>('/auth/tenant/switch', { tenantId })
+
+export const logout = () => api.post<void>('/auth/logout')
+
+export const changePassword = (payload: { oldPassword: string; newPassword: string }) =>
+  api.post<void>('/auth/password/change', payload)
+
+export const previewInvite = (code: string) =>
+  api.get<InvitePreviewVO>(`/auth/invites/${encodeURIComponent(code)}`)
