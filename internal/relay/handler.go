@@ -31,6 +31,10 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.POST("", add, h.Create)
 	group.PUT("/:id", edit, h.Update)
 	group.DELETE("/:id", deletePerm, h.Delete)
+
+	invGroup := v1.Group("/relay/inventory")
+	invGroup.GET("", query, h.InventoryOverview)
+	invGroup.PUT("", edit, h.UpsertInventory)
 }
 
 func (h *Handler) Page(c *gin.Context) {
@@ -201,4 +205,32 @@ func parseDate(c *gin.Context, name string) (*api.Date, bool) {
 	}
 	date := api.Date{Time: parsed}
 	return &date, true
+}
+
+func (h *Handler) InventoryOverview(c *gin.Context) {
+	vo, err := h.svc.InventoryOverview(c.Request.Context())
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, vo)
+}
+
+func (h *Handler) UpsertInventory(c *gin.Context) {
+	var dto InventoryUpsertDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.Required(dto.Platform, "平台名称不能为空") },
+		func() string { return web.MaxLen(dto.Platform, 64, "平台名称最多 64 个字符") },
+		func() string { return web.MaxLen(dto.Remark, 500, "备注最多 500 个字符") },
+	) {
+		return
+	}
+	if err := h.svc.UpsertInventory(c.Request.Context(), dto); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
 }
