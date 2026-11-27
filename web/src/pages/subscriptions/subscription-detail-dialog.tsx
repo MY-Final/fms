@@ -60,6 +60,7 @@ import {
 } from "@/lib/constants"
 import { useDictionary } from "@/lib/dict"
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import type { SubscriptionItemVO, SubscriptionPaymentVO } from "@/types/subscription"
 
 export function SubscriptionDetailDialog({
@@ -261,7 +262,12 @@ export function SubscriptionDetailDialog({
                       </div>
                       <div>
                         <div className="text-[10px] tracking-wide text-muted-foreground uppercase">剩余天数</div>
-                        <div className="num mt-1 text-lg font-semibold">
+                        <div
+                          className={cn(
+                            "num mt-1 text-lg font-semibold",
+                            detail.daysLeft != null && detail.daysLeft <= 7 && "text-destructive",
+                          )}
+                        >
                           {detail.daysLeft == null ? "买断" : `${detail.daysLeft > 0 ? detail.daysLeft : 0} 天`}
                         </div>
                       </div>

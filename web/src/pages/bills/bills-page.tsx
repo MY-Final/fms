@@ -321,6 +321,7 @@ export function BillsPage() {
                   {bills.map((bill) => {
                     const days = daysUntil(bill.nextDueDate)
                     const overdue = days != null && days < 0
+                    const urgent = days != null && days <= 7
                     return (
                       <TableRow key={bill.id}>
                         <TableCell className="pl-4">
@@ -337,7 +338,7 @@ export function BillsPage() {
                         <TableCell>{billCycleLabels[bill.cycle] ?? bill.cycle}</TableCell>
                         <TableCell>
                           <div className="text-[12px]">{formatDate(bill.nextDueDate)}</div>
-                          <div className={`mt-0.5 text-[10px] ${overdue ? "text-destructive" : "text-muted-foreground"}`}>
+                          <div className={`mt-0.5 text-[10px] ${overdue || urgent ? "font-medium text-destructive" : "text-muted-foreground"}`}>
                             {overdue ? `已逾期 ${Math.abs(days!)} 天` : days === 0 ? "今天到期" : `${days ?? "—"} 天后`}
                           </div>
                         </TableCell>

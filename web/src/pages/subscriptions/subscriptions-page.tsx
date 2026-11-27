@@ -69,6 +69,7 @@ import {
 import { useDictionary } from "@/lib/dict"
 import { formatDate, formatMoney } from "@/lib/format"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
+import { cn } from "@/lib/utils"
 import type { SubscriptionItemVO, SubscriptionPaymentVO } from "@/types/subscription"
 
 function statusLabel(effective: string) {
@@ -512,7 +513,14 @@ export function SubscriptionsPage() {
                         <TableCell className="num text-right font-medium">{formatMoney(item.monthlyCostCny)}</TableCell>
                         <TableCell>
                           <div className="text-[12px]">{formatDate(item.endDate)}</div>
-                          <div className="mt-0.5 text-[10px] text-muted-foreground">
+                          <div
+                            className={cn(
+                              "mt-0.5 text-[10px]",
+                              item.daysLeft != null && item.daysLeft <= 7
+                                ? "font-medium text-destructive"
+                                : "text-muted-foreground",
+                            )}
+                          >
                             {item.daysLeft == null ? "买断" : item.daysLeft < 0 ? `已过期 ${Math.abs(item.daysLeft)} 天` : `${item.daysLeft} 天后`}
                           </div>
                         </TableCell>
