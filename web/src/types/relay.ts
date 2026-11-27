@@ -215,6 +215,7 @@ export interface SyncConfigVO {
   tokenConfigured: boolean
   apiUserId: string
   excludedUsers: string
+  autoSyncEnabled: boolean
   lastSyncAt?: string | null
   lastSyncStatus?: string | null
   lastSyncMessage?: string | null
@@ -228,6 +229,7 @@ export interface SyncConfigPayload {
   clearToken?: boolean
   apiUserId?: string
   excludedUsers?: string
+  autoSyncEnabled?: boolean
 }
 
 export interface SyncTestVO {

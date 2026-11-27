@@ -667,6 +667,7 @@ function SyncConfigCard() {
   const [accessToken, setAccessToken] = useState("")
   const [apiUserId, setApiUserId] = useState("1")
   const [excludedUsers, setExcludedUsers] = useState("final,final_test,bot")
+  const [autoSyncEnabled, setAutoSyncEnabled] = useState(true)
   const [clearToken, setClearToken] = useState(false)
 
   useEffect(() => {
@@ -675,6 +676,7 @@ function SyncConfigCard() {
     setBaseUrl(config.baseUrl || "")
     setApiUserId(config.apiUserId || "1")
     setExcludedUsers(config.excludedUsers ?? "final,final_test,bot")
+    setAutoSyncEnabled(config.autoSyncEnabled ?? true)
     setAccessToken("")
     setClearToken(false)
   }, [config])
@@ -796,6 +798,16 @@ function SyncConfigCard() {
               placeholder="final,final_test,bot"
             />
           </Field>
+
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-border px-3.5 py-2.5">
+            <div>
+              <div className="text-[12px] font-medium">定时自动同步</div>
+              <div className="text-[11px] text-muted-foreground">
+                开启后每天 02:00 / 08:00 / 14:00 / 20:00 自动拉取站点收入与签到奖励
+              </div>
+            </div>
+            <Switch checked={autoSyncEnabled} onCheckedChange={setAutoSyncEnabled} />
+          </div>
         </FormSection>
 
         {config.lastSyncMessage && (
@@ -844,6 +856,7 @@ function SyncConfigCard() {
                   clearToken,
                   apiUserId: apiUserId.trim() || "1",
                   excludedUsers: excludedUsers.trim(),
+                  autoSyncEnabled,
                 })
               }
             >

@@ -572,6 +572,7 @@ type RelaySyncConfig struct {
 	AccessToken     *string    `gorm:"column:access_token"`
 	APIUserID       string     `gorm:"column:api_user_id"`
 	ExcludedUsers   string     `gorm:"column:excluded_users"`
+	AutoSyncEnabled int8       `gorm:"column:auto_sync_enabled"`
 	LastSyncAt      *time.Time `gorm:"column:last_sync_at"`
 	LastSyncStatus  *string    `gorm:"column:last_sync_status"`
 	LastSyncMessage *string    `gorm:"column:last_sync_message"`

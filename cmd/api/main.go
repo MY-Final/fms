@@ -119,7 +119,8 @@ func main() {
 	revenueHandler := relay.NewRevenueHandler(gdb, relay.NewRevenueService(gdb))
 	checkinHandler := relay.NewCheckinHandler(gdb, relay.NewCheckinService(gdb))
 	costHandler := relay.NewCostHandler(gdb, relay.NewCostService(gdb))
-	relaySyncHandler := relay.NewSyncHandler(gdb, relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc}))
+	relaySyncSvc := relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc})
+	relaySyncHandler := relay.NewSyncHandler(gdb, relaySyncSvc)
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
 
 	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc, syncConfigSvc)
@@ -143,7 +144,7 @@ func main() {
 	dictHandler.RegisterRoutes(v1)
 	systemHandler.RegisterRoutes(v1)
 
-	// 每天 09:00（Asia/Shanghai）检查到期资产、订阅与账单。
+	// 每天 09:00（Asia/Shanghai）检查到期资产、订阅、账单与运营成本。
 	loc, _ := time.LoadLocation("Asia/Shanghai")
 	scheduler := cron.New(cron.WithLocation(loc))
 	_, _ = scheduler.AddFunc("0 9 * * *", func() {
@@ -153,6 +154,24 @@ func main() {
 			}
 		}()
 		notificationSvc.NotifyDailyReminders(false)
+	})
+	// 每天 02:00 / 08:00 / 14:00 / 20:00（Asia/Shanghai）自动拉取已开启定时同步的站点收入与签到数据。
+	_, _ = scheduler.AddFunc("0 2,8,14,20 * * *", func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				slog.Error("定时自动同步执行失败", "panic", recovered)
+			}
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+		tenantIDs, err := syncConfigSvc.AutoSyncTenantIDs(ctx)
+		if err != nil {
+			slog.Warn("查询自动同步租户失败", "error", err.Error())
+			return
+		}
+		if len(tenantIDs) > 0 {
+			relaySyncSvc.SyncAllForTenants(ctx, tenantIDs)
+		}
 	})
 	scheduler.Start()
 

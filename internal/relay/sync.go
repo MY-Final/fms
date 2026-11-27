@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"regexp"
@@ -303,6 +304,23 @@ func (s *SyncService) SyncAll(ctx context.Context) (AllSyncResultVO, error) {
 		fmt.Sprintf("全量同步完成：收入新增 %d 条（跳过 %d），签到汇总 %d 天 / %d 人次",
 			rev.Inserted, rev.SkippedDuplicate, chk.DaysSynced, chk.MatchedLogs))
 	return AllSyncResultVO{Revenue: rev, Checkin: chk}, nil
+}
+
+// SyncAllForTenants 遍历已开启自动同步的租户依次执行全量拉取，单个租户失败不影响其他租户。
+func (s *SyncService) SyncAllForTenants(ctx context.Context, tenantIDs []int64) {
+	for _, tid := range tenantIDs {
+		tCtx := tenant.WithTenant(ctx, tid)
+		res, err := s.SyncAll(tCtx)
+		if err != nil {
+			slog.Warn("定时自动同步站点数据失败", "tenantId", tid, "error", err.Error())
+			continue
+		}
+		slog.Info("定时自动同步站点数据完成",
+			"tenantId", tid,
+			"revenueInserted", res.Revenue.Inserted,
+			"checkinDays", res.Checkin.DaysSynced,
+		)
+	}
 }
 
 func (s *SyncService) fetchLogs(ctx context.Context, creds SyncCredentials, logType int, maxPages int) ([]newAPILogItem, error) {

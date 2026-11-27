@@ -20,12 +20,13 @@ import (
 )
 
 type SyncConfigUpdateDTO struct {
-	SiteName      string `json:"siteName"`
-	BaseURL       string `json:"baseUrl"`
-	AccessToken   string `json:"accessToken"`
-	ClearToken    bool   `json:"clearToken"`
-	APIUserID     string `json:"apiUserId"`
-	ExcludedUsers string `json:"excludedUsers"`
+	SiteName        string `json:"siteName"`
+	BaseURL         string `json:"baseUrl"`
+	AccessToken     string `json:"accessToken"`
+	ClearToken      bool   `json:"clearToken"`
+	APIUserID       string `json:"apiUserId"`
+	ExcludedUsers   string `json:"excludedUsers"`
+	AutoSyncEnabled *bool  `json:"autoSyncEnabled"`
 }
 
 type SyncTestDTO struct {
@@ -42,6 +43,7 @@ type SyncConfigVO struct {
 	TokenConfigured bool      `json:"tokenConfigured"`
 	APIUserID       string    `json:"apiUserId"`
 	ExcludedUsers   string    `json:"excludedUsers"`
+	AutoSyncEnabled bool      `json:"autoSyncEnabled"`
 	LastSyncAt      *api.Time `json:"lastSyncAt"`
 	LastSyncStatus  *string   `json:"lastSyncStatus"`
 	LastSyncMessage *string   `json:"lastSyncMessage"`
@@ -103,6 +105,13 @@ func (s *SyncConfigService) Update(ctx context.Context, dto SyncConfigUpdateDTO)
 		cfg.APIUserID = "1"
 	}
 	cfg.ExcludedUsers = strings.TrimSpace(dto.ExcludedUsers)
+	if dto.AutoSyncEnabled != nil {
+		if *dto.AutoSyncEnabled {
+			cfg.AutoSyncEnabled = 1
+		} else {
+			cfg.AutoSyncEnabled = 0
+		}
+	}
 
 	if dto.ClearToken {
 		cfg.AccessToken = nil
@@ -117,11 +126,12 @@ func (s *SyncConfigService) Update(ctx context.Context, dto SyncConfigUpdateDTO)
 	return s.db.WithContext(ctx).Model(&model.RelaySyncConfig{}).
 		Where("id = ?", cfg.ID).
 		Updates(map[string]any{
-			"site_name":      cfg.SiteName,
-			"base_url":       cfg.BaseURL,
-			"access_token":   cfg.AccessToken,
-			"api_user_id":    cfg.APIUserID,
-			"excluded_users": cfg.ExcludedUsers,
+			"site_name":         cfg.SiteName,
+			"base_url":          cfg.BaseURL,
+			"access_token":      cfg.AccessToken,
+			"api_user_id":       cfg.APIUserID,
+			"excluded_users":    cfg.ExcludedUsers,
+			"auto_sync_enabled": cfg.AutoSyncEnabled,
 		}).Error
 }
 
@@ -251,13 +261,14 @@ func (s *SyncConfigService) requireConfig(ctx context.Context) (model.RelaySyncC
 		return cfg, appErrors.NewMsg(appErrors.Unauthorized, "请先选择空间")
 	}
 	cfg = model.RelaySyncConfig{
-		Base:          model.Base{ID: id.Next()},
-		TenantID:      tenantID,
-		SiteName:      "kunrouter",
-		Provider:      "newapi",
-		BaseURL:       "",
-		APIUserID:     "1",
-		ExcludedUsers: "final,final_test,bot",
+		Base:            model.Base{ID: id.Next()},
+		TenantID:        tenantID,
+		SiteName:        "kunrouter",
+		Provider:        "newapi",
+		BaseURL:         "",
+		APIUserID:       "1",
+		ExcludedUsers:   "final,final_test,bot",
+		AutoSyncEnabled: 1,
 	}
 	if err := s.db.WithContext(ctx).Create(&cfg).Error; err != nil {
 		return cfg, err
@@ -287,6 +298,7 @@ func (s *SyncConfigService) toVO(cfg model.RelaySyncConfig) SyncConfigVO {
 		TokenConfigured: configured,
 		APIUserID:       valueOrDefaultStr(cfg.APIUserID, "1"),
 		ExcludedUsers:   cfg.ExcludedUsers,
+		AutoSyncEnabled: cfg.AutoSyncEnabled == 1,
 		LastSyncAt:      lastAt,
 		LastSyncStatus:  cfg.LastSyncStatus,
 		LastSyncMessage: cfg.LastSyncMessage,
@@ -299,4 +311,16 @@ func valueOrDefaultStr(v, fallback string) string {
 		return fallback
 	}
 	return strings.TrimSpace(v)
+}
+
+// AutoSyncTenantIDs 返回所有已开启自动同步且凭证齐全的活跃租户 ID。
+func (s *SyncConfigService) AutoSyncTenantIDs(ctx context.Context) ([]int64, error) {
+	var tenantIDs []int64
+	err := s.db.WithContext(tenant.WithIgnore(ctx)).
+		Table("relay_sync_config c").
+		Joins("JOIN sys_tenant t ON t.id = c.tenant_id AND t.status = 1 AND t.deleted = 0").
+		Where("c.deleted = 0 AND c.auto_sync_enabled = 1 AND c.base_url <> '' AND c.access_token IS NOT NULL AND c.access_token <> ''").
+		Distinct("c.tenant_id").
+		Pluck("c.tenant_id", &tenantIDs).Error
+	return tenantIDs, err
 }
