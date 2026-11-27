@@ -1,0 +1,324 @@
+package system
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"time"
+
+	"fms-go/internal/common/api"
+	cauth "fms-go/internal/common/auth"
+	"fms-go/internal/common/web"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type Handler struct {
+	db       *gorm.DB
+	mail     *MailConfigService
+	notify   *NotificationConfigService
+	notifier *NotificationService
+	audit    *AuditService
+}
+
+func NewHandler(db *gorm.DB, mailSvc *MailConfigService, notifyConfig *NotificationConfigService,
+	notifier *NotificationService, audit *AuditService) *Handler {
+	return &Handler{db: db, mail: mailSvc, notify: notifyConfig, notifier: notifier, audit: audit}
+}
+
+func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
+	mailPerm := cauth.RequirePermission(h.db, "system:mail:config")
+	notifyPerm := cauth.RequirePermission(h.db, "system:notify:config")
+	opPerm := cauth.RequirePermission(h.db, "system:log:operation:view")
+	loginPerm := cauth.RequirePermission(h.db, "system:log:login:query")
+
+	mailGroup := v1.Group("/system/mail")
+	mailGroup.GET("", mailPerm, h.GetMail)
+	mailGroup.PUT("", mailPerm, h.UpdateMail)
+	mailGroup.POST("/test", mailPerm, h.TestMail)
+
+	notifyGroup := v1.Group("/system/notifications")
+	notifyGroup.GET("", notifyPerm, h.GetNotification)
+	notifyGroup.PUT("", notifyPerm, h.UpdateNotification)
+	notifyGroup.POST("/remind", notifyPerm, h.RemindNow)
+	notifyGroup.POST("/test/gotify", notifyPerm, h.TestGotify)
+
+	logs := v1.Group("/system/logs")
+	logs.GET("/operations", opPerm, h.Operations)
+	logs.GET("/logins", loginPerm, h.Logins)
+}
+
+func Health(db *gorm.DB, appName string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		dbStatus := "UP"
+		sqlDB, err := db.DB()
+		if err != nil {
+			dbStatus = "DOWN"
+		} else {
+			ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+			defer cancel()
+			if err := sqlDB.PingContext(ctx); err != nil {
+				dbStatus = "DOWN"
+			}
+		}
+		status := "UP"
+		if dbStatus != "UP" {
+			status = "DOWN"
+		}
+		api.OK(c, map[string]any{
+			"app": appName, "status": status, "db": dbStatus,
+			"time": time.Now().Format("2006-01-02 15:04:05"),
+		})
+	}
+}
+
+func (h *Handler) GetMail(c *gin.Context) {
+	vo, err := h.mail.Get(c.Request.Context())
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, vo)
+}
+
+func (h *Handler) UpdateMail(c *gin.Context) {
+	var dto MailConfigUpdateDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.Required(dto.FromAddress, "发件人不能为空") },
+		func() string { return web.MaxLen(dto.FromAddress, 255, "发件人最多 255 个字符") },
+		func() string {
+			if !strings.Contains(dto.FromAddress, "@") || !strings.Contains(dto.FromAddress, ".") {
+				return "发件人需要包含有效邮箱地址"
+			}
+			return ""
+		},
+		func() string { return web.MaxLen(dto.ReplyTo, 255, "回复地址最多 255 个字符") },
+		func() string { return web.MaxLen(dto.APIKey, 512, "API Key 最多 512 个字符") },
+		func() string { return web.Required(dto.BaseURL, "API 地址不能为空") },
+		func() string {
+			if !strings.HasPrefix(dto.BaseURL, "http://") && !strings.HasPrefix(dto.BaseURL, "https://") {
+				return "API 地址必须以 http:// 或 https:// 开头"
+			}
+			return ""
+		},
+		func() string { return web.MaxLen(dto.BaseURL, 255, "API 地址最多 255 个字符") },
+		func() string {
+			return rangeInt(dto.DailyLimit, 1, 5000, "每日上限不能小于 1", "每日上限不能大于 5000")
+		},
+		func() string {
+			return rangeInt(dto.PerEmailDailyLimit, 1, 1000, "单邮箱上限不能小于 1", "单邮箱上限不能大于 1000")
+		},
+		func() string {
+			return rangeInt(dto.PerIPDailyLimit, 1, 10000, "单 IP 上限不能小于 1", "单 IP 上限不能大于 10000")
+		},
+		func() string {
+			return rangeInt(dto.CooldownSeconds, 10, 3600, "冷却时间不能小于 10 秒", "冷却时间不能大于 3600 秒")
+		},
+		func() string {
+			return rangeInt(dto.CodeTTLSeconds, 60, 3600, "验证码有效期不能小于 60 秒", "验证码有效期不能大于 3600 秒")
+		},
+		func() string {
+			return rangeInt(dto.MaxAttempts, 1, 20, "最大尝试次数不能小于 1", "最大尝试次数不能大于 20")
+		},
+	) {
+		return
+	}
+	if err := h.mail.Update(c.Request.Context(), dto); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) TestMail(c *gin.Context) {
+	var dto MailTestDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.Required(dto.Email, "测试邮箱不能为空") },
+		func() string { return web.Email(dto.Email) },
+	) {
+		return
+	}
+	if err := h.mail.mail.SendTest(c.Request.Context(), dto.Email); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) GetNotification(c *gin.Context) {
+	vo, err := h.notify.Get(c.Request.Context())
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, vo)
+}
+
+func (h *Handler) UpdateNotification(c *gin.Context) {
+	var dto NotificationUpdateDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(dto.NotifyEmail, 255, "通知邮箱最多 255 个字符") },
+		func() string {
+			if strings.TrimSpace(dto.NotifyEmail) != "" {
+				return web.Email(dto.NotifyEmail)
+			}
+			return ""
+		},
+		func() string {
+			return rangeInt(dto.ReminderDays, 1, 30, "提醒天数不能小于 1", "提醒天数不能大于 30")
+		},
+		func() string {
+			if dto.GotifyURL != "" && !strings.HasPrefix(dto.GotifyURL, "http://") &&
+				!strings.HasPrefix(dto.GotifyURL, "https://") {
+				return "Gotify 地址必须以 http:// 或 https:// 开头"
+			}
+			return ""
+		},
+		func() string { return web.MaxLen(dto.GotifyURL, 255, "Gotify 地址最多 255 个字符") },
+		func() string { return web.MaxLen(dto.GotifyToken, 255, "Gotify Token 最多 255 个字符") },
+		func() string {
+			return rangeInt(dto.GotifyPriority, 0, 10, "优先级不能小于 0", "优先级不能大于 10")
+		},
+		func() string {
+			for _, rule := range dto.Rules {
+				if strings.TrimSpace(rule.EventType) == "" {
+					return "事件类型不能为空"
+				}
+			}
+			return ""
+		},
+	) {
+		return
+	}
+	if err := h.notify.Update(c.Request.Context(), dto); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) RemindNow(c *gin.Context) {
+	h.notifier.NotifyDailyReminders(true)
+	api.OK(c, nil)
+}
+
+func (h *Handler) TestGotify(c *gin.Context) {
+	if err := h.notifier.TestGotify(c.Request.Context()); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) Operations(c *gin.Context) {
+	page, ok := api.ParsePage(c)
+	if !ok {
+		return
+	}
+	query := OperationLogQueryDTO{Keyword: c.Query("keyword"), Module: c.Query("module")}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
+		func() string { return web.MaxLen(query.Module, 32, "模块最多 32 个字符") },
+	) {
+		return
+	}
+	var valid bool
+	if query.Success, valid = parseSuccess(c, "success"); !valid {
+		return
+	}
+	if query.FromDate, valid = parseDateQuery(c, "fromDate"); !valid {
+		return
+	}
+	if query.ToDate, valid = parseDateQuery(c, "toDate"); !valid {
+		return
+	}
+	result, err := h.audit.Operations(c.Request.Context(), page, query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
+}
+
+func (h *Handler) Logins(c *gin.Context) {
+	page, ok := api.ParsePage(c)
+	if !ok {
+		return
+	}
+	query := LoginLogQueryDTO{Keyword: c.Query("keyword")}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
+	) {
+		return
+	}
+	var valid bool
+	if query.Success, valid = parseSuccess(c, "success"); !valid {
+		return
+	}
+	if query.FromDate, valid = parseDateQuery(c, "fromDate"); !valid {
+		return
+	}
+	if query.ToDate, valid = parseDateQuery(c, "toDate"); !valid {
+		return
+	}
+	result, err := h.audit.Logins(c.Request.Context(), page, query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
+}
+
+func rangeInt(value *int, min, max int, minMessage, maxMessage string) string {
+	if value == nil {
+		return ""
+	}
+	if *value < min {
+		return minMessage
+	}
+	if *value > max {
+		return maxMessage
+	}
+	return ""
+}
+
+func parseSuccess(c *gin.Context, name string) (*int, bool) {
+	raw := strings.TrimSpace(c.Query(name))
+	if raw == "" {
+		return nil, true
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		web.FailParam(c, "参数 "+name+" 格式不正确，期望类型 Integer")
+		return nil, false
+	}
+	if value != 0 && value != 1 {
+		web.FailParam(c, "状态非法")
+		return nil, false
+	}
+	return &value, true
+}
+
+func parseDateQuery(c *gin.Context, name string) (*api.Date, bool) {
+	raw := strings.TrimSpace(c.Query(name))
+	if raw == "" {
+		return nil, true
+	}
+	parsed, err := api.ParseDate(raw)
+	if err != nil {
+		web.FailParam(c, "参数 "+name+" 格式不正确，期望类型 LocalDate")
+		return nil, false
+	}
+	date := api.Date{Time: parsed}
+	return &date, true
+}
