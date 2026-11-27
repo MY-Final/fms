@@ -62,14 +62,15 @@ type eventMeta struct {
 var eventMetas = map[notify.Event]eventMeta{
 	notify.EventUserRegistered:       {"新用户注册", "有新的账号完成注册"},
 	notify.EventPasswordReset:        {"找回密码", "有账号完成密码重置"},
-	notify.EventAssetExpiring:        {"资产到期", "资产过期或保修即将到期"},
-	notify.EventSubscriptionExpiring: {"订阅到期", "会员订阅即将到期"},
-	notify.EventBillDue:              {"账单缴费", "周期账单即将到期或已逾期"},
+	notify.EventAssetExpiring:         {"资产到期", "资产过期或保修即将到期"},
+	notify.EventSubscriptionExpiring:  {"订阅到期", "会员订阅即将到期"},
+	notify.EventBillDue:               {"账单缴费", "周期账单即将到期或已逾期"},
+	notify.EventOperatingCostExpiring: {"运营成本到期", "服务器、域名等基础设施即将到期或已逾期"},
 }
 
 var eventOrder = []notify.Event{
 	notify.EventUserRegistered, notify.EventPasswordReset, notify.EventAssetExpiring,
-	notify.EventSubscriptionExpiring, notify.EventBillDue,
+	notify.EventSubscriptionExpiring, notify.EventBillDue, notify.EventOperatingCostExpiring,
 }
 
 type Settings struct {

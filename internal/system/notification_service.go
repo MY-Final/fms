@@ -57,7 +57,9 @@ func (s *NotificationService) NotifyDailyReminders(force bool) {
 		ruleEnabled(index, notify.EventSubscriptionExpiring, "GOTIFY")
 	billEnabled := ruleEnabled(index, notify.EventBillDue, "EMAIL") ||
 		ruleEnabled(index, notify.EventBillDue, "GOTIFY")
-	if !assetEnabled && !subEnabled && !billEnabled {
+	opCostEnabled := ruleEnabled(index, notify.EventOperatingCostExpiring, "EMAIL") ||
+		ruleEnabled(index, notify.EventOperatingCostExpiring, "GOTIFY")
+	if !assetEnabled && !subEnabled && !billEnabled && !opCostEnabled {
 		return
 	}
 	today := time.Now()
@@ -69,11 +71,21 @@ func (s *NotificationService) NotifyDailyReminders(force bool) {
 	assetLines := make([]string, 0)
 	subLines := make([]string, 0)
 	billLines := make([]string, 0)
+	opCostLines := make([]string, 0)
 	for _, space := range tenants {
 		tenantCtx := tenant.WithTenant(ctx, space.ID)
-		s.appendAssets(tenantCtx, space, today, settings.ReminderDays, &assetLines)
-		s.appendSubscriptions(tenantCtx, space, today, settings.ReminderDays, &subLines)
-		s.appendBills(tenantCtx, space, today, settings.ReminderDays, &billLines)
+		if assetEnabled {
+			s.appendAssets(tenantCtx, space, today, settings.ReminderDays, &assetLines)
+		}
+		if subEnabled {
+			s.appendSubscriptions(tenantCtx, space, today, settings.ReminderDays, &subLines)
+		}
+		if billEnabled {
+			s.appendBills(tenantCtx, space, today, settings.ReminderDays, &billLines)
+		}
+		if opCostEnabled {
+			s.appendOperatingCosts(tenantCtx, space, today, settings.ReminderDays, &opCostLines)
+		}
 	}
 	dateKey := today.Format("2006-01-02")
 	if len(assetLines) > 0 {
@@ -90,6 +102,11 @@ func (s *NotificationService) NotifyDailyReminders(force bool) {
 		s.sendEvent(ctx, notify.EventBillDue, "FMS · 账单缴费提醒",
 			"以下账单即将到期或已逾期：\n\n"+strings.Join(billLines, "\n"),
 			"BILL_DUE:"+dateKey, force)
+	}
+	if len(opCostLines) > 0 {
+		s.sendEvent(ctx, notify.EventOperatingCostExpiring, "FMS · 运营成本到期提醒",
+			"以下服务器/域名等运营成本即将到期或已逾期：\n\n"+strings.Join(opCostLines, "\n"),
+			"OPERATING_COST_EXPIRING:"+dateKey, force)
 	}
 }
 
@@ -220,6 +237,43 @@ func (s *NotificationService) appendBills(ctx context.Context, space model.SysTe
 		}
 		*lines = append(*lines, "• "+space.TenantName+" · "+item.Name+" — "+
 			item.NextDueDate.Format("2006-01-02")+" 到期（"+text+"）")
+	}
+}
+
+func (s *NotificationService) appendOperatingCosts(ctx context.Context, space model.SysTenant, today time.Time,
+	reminderDays int, lines *[]string) {
+	days := reminderDays
+	if days <= 0 {
+		days = 7
+	}
+	until := today.AddDate(0, 0, days)
+	var items []model.SiteOperatingCost
+	err := s.db.WithContext(ctx).
+		Where("status = ? AND expire_date IS NOT NULL AND expire_date <= ?", "ACTIVE", until).
+		Order("expire_date ASC").
+		Find(&items).Error
+	if err != nil {
+		return
+	}
+	for _, item := range items {
+		if item.ExpireDate == nil {
+			continue
+		}
+		diff := int(dayStart(*item.ExpireDate).Sub(dayStart(today)).Hours() / 24)
+		text := ""
+		if diff < 0 {
+			text = "已逾期 " + itoa(-diff) + " 天"
+		} else if diff == 0 {
+			text = "今天到期"
+		} else {
+			text = "还有 " + itoa(diff) + " 天"
+		}
+		provider := ""
+		if item.Provider != nil && strings.TrimSpace(*item.Provider) != "" {
+			provider = "（" + strings.TrimSpace(*item.Provider) + "）"
+		}
+		*lines = append(*lines, "• "+space.TenantName+" · "+item.Name+provider+" — "+
+			item.ExpireDate.Format("2006-01-02")+" 到期（"+text+"）")
 	}
 }
 
