@@ -179,6 +179,8 @@ func moduleName(path string) string {
 		return "自定义提醒"
 	case strings.HasPrefix(path, "/api/v1/system/recycle"):
 		return "回收站"
+	case strings.HasPrefix(path, "/api/v1/system/backup"):
+		return "数据备份"
 	case strings.HasPrefix(path, "/api/v1/tenant/members"):
 		return "成员管理"
 	case strings.HasPrefix(path, "/api/v1/tenant/roles"), strings.HasPrefix(path, "/api/v1/tenant/permissions"):

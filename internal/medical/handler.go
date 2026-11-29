@@ -6,6 +6,7 @@ import (
 
 	"fms-go/internal/common/api"
 	cauth "fms-go/internal/common/auth"
+	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
 
 	"github.com/gin-gonic/gin"
@@ -36,6 +37,7 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	visitQuery := cauth.RequirePermission(h.db, "medical:visit:query")
 	visits.GET("", visitQuery, h.PageVisits)
 	visits.GET("/stats", visitQuery, h.VisitStats)
+	visits.GET("/export", visitQuery, h.ExportVisits)
 	visits.POST("", cauth.RequirePermission(h.db, "medical:visit:add"), h.CreateVisit)
 	visits.PUT("/:id", cauth.RequirePermission(h.db, "medical:visit:edit"), h.UpdateVisit)
 	visits.DELETE("/:id", cauth.RequirePermission(h.db, "medical:visit:delete"), h.DeleteVisit)
@@ -134,6 +136,21 @@ func (h *Handler) VisitStats(c *gin.Context) {
 		return
 	}
 	api.OK(c, vo)
+}
+
+func (h *Handler) ExportVisits(c *gin.Context) {
+	query, ok := parseVisitQuery(c)
+	if !ok {
+		return
+	}
+	headers, rows, err := h.visits.Export(c.Request.Context(), query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	if err := export.WriteResponse(c, c.Query("format"), "medical-visits", "就诊记录", headers, rows); err != nil {
+		api.Fail(c, err)
+	}
 }
 
 func (h *Handler) CreateVisit(c *gin.Context) {

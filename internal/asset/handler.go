@@ -1,11 +1,13 @@
 package asset
 
 import (
+	"io"
 	"strconv"
 	"strings"
 
 	"fms-go/internal/common/api"
 	cauth "fms-go/internal/common/auth"
+	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
 
 	"github.com/gin-gonic/gin"
@@ -49,6 +51,9 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	items := v1.Group("/asset/items")
 	items.GET("", itemQuery, h.PageItems)
 	items.GET("/stats", itemQuery, h.ItemStats)
+	items.GET("/export", itemQuery, h.ExportItems)
+	items.GET("/import/template", itemAdd, h.ImportTemplate)
+	items.POST("/import", itemAdd, h.ImportItems)
 	items.GET("/:id", itemQuery, h.ItemDetail)
 	items.POST("", itemAdd, h.CreateItem)
 	items.PUT("/:id", itemEdit, h.UpdateItem)
@@ -118,6 +123,57 @@ func (h *Handler) ItemStats(c *gin.Context) {
 		return
 	}
 	api.OK(c, vo)
+}
+
+func (h *Handler) ExportItems(c *gin.Context) {
+	query, ok := parseAssetQuery(c)
+	if !ok {
+		return
+	}
+	headers, rows, err := h.items.Export(c.Request.Context(), query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	if err := export.WriteResponse(c, c.Query("format"), "assets", "资产台账", headers, rows); err != nil {
+		api.Fail(c, err)
+	}
+}
+
+func (h *Handler) ImportTemplate(c *gin.Context) {
+	headers, rows := BuildImportTemplate(c.Query("format"))
+	if err := export.WriteResponse(c, c.Query("format"), "asset-import-template", "资产导入模板", headers, rows); err != nil {
+		api.Fail(c, err)
+	}
+}
+
+func (h *Handler) ImportItems(c *gin.Context) {
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		web.FailParam(c, "请选择要上传的 CSV 或 XLSX 文件")
+		return
+	}
+	if fileHeader.Size > MaxImportBytes {
+		web.FailParam(c, "导入文件不能超过 10MB")
+		return
+	}
+	f, err := fileHeader.Open()
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, MaxImportBytes+1))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	res, err := h.items.Import(c.Request.Context(), data, fileHeader.Filename, c.PostForm("mode"), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, res)
 }
 
 func (h *Handler) CreateItem(c *gin.Context) {

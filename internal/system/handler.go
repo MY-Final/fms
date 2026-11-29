@@ -8,6 +8,7 @@ import (
 
 	"fms-go/internal/common/api"
 	cauth "fms-go/internal/common/auth"
+	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
 
 	"github.com/gin-gonic/gin"
@@ -24,14 +25,15 @@ type Handler struct {
 	inbox     *InboxService
 	reminders *ReminderService
 	recycle   *RecycleService
+	backup    *BackupService
 }
 
 func NewHandler(db *gorm.DB, mailSvc *MailConfigService, notifyConfig *NotificationConfigService,
 	notifier *NotificationService, audit *AuditService, syncCfg *SyncConfigService,
-	inbox *InboxService, reminders *ReminderService, recycle *RecycleService) *Handler {
+	inbox *InboxService, reminders *ReminderService, recycle *RecycleService, backup *BackupService) *Handler {
 	return &Handler{
 		db: db, mail: mailSvc, notify: notifyConfig, notifier: notifier,
-		audit: audit, syncCfg: syncCfg, inbox: inbox, reminders: reminders, recycle: recycle,
+		audit: audit, syncCfg: syncCfg, inbox: inbox, reminders: reminders, recycle: recycle, backup: backup,
 	}
 }
 
@@ -85,6 +87,11 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 		recGroup.GET("/modules", recQuery, h.ListRecycleModules)
 		recGroup.POST("/restore", recRestore, h.RestoreRecycle)
 		recGroup.DELETE("", recDelete, h.PurgeRecycle)
+	}
+
+	if h.backup != nil {
+		backupPerm := cauth.RequirePermission(h.db, "system:backup:export")
+		v1.POST("/system/backup/export", backupPerm, h.ExportBackup)
 	}
 
 	logs := v1.Group("/system/logs")
@@ -481,6 +488,18 @@ func (h *Handler) PurgeRecycle(c *gin.Context) {
 		return
 	}
 	api.OK(c, map[string]int64{"deletedCount": count})
+}
+
+func (h *Handler) ExportBackup(c *gin.Context) {
+	env, filename, err := h.backup.ExportTenantBackup(c.Request.Context(), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	export.SetAttachmentHeaders(c, "application/json; charset=utf-8", filename)
+	if err := h.backup.WriteJSON(c.Writer, env); err != nil {
+		api.Fail(c, err)
+	}
 }
 
 func (h *Handler) Operations(c *gin.Context) {

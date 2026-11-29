@@ -3,6 +3,7 @@ package note
 import (
 	"fms-go/internal/common/api"
 	cauth "fms-go/internal/common/auth"
+	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
 
 	"github.com/gin-gonic/gin"
@@ -18,7 +19,9 @@ func NewHandler(db *gorm.DB, svc *Service) *Handler { return &Handler{db: db, sv
 
 func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group := v1.Group("/notes")
-	group.GET("", cauth.RequirePermission(h.db, "note:item:query"), h.Page)
+	query := cauth.RequirePermission(h.db, "note:item:query")
+	group.GET("", query, h.Page)
+	group.GET("/export", query, h.Export)
 	group.POST("", cauth.RequirePermission(h.db, "note:item:add"), h.Create)
 	group.PUT("/:id", cauth.RequirePermission(h.db, "note:item:edit"), h.Update)
 	group.DELETE("/:id", cauth.RequirePermission(h.db, "note:item:delete"), h.Delete)
@@ -46,6 +49,23 @@ func (h *Handler) Page(c *gin.Context) {
 		return
 	}
 	api.OK(c, result)
+}
+
+func (h *Handler) Export(c *gin.Context) {
+	kw := c.Query("keyword")
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(kw, 120, "关键词最多 120 个字符") },
+	) {
+		return
+	}
+	headers, rows, err := h.svc.Export(c.Request.Context(), kw, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	if err := export.WriteResponse(c, c.Query("format"), "notes", "记事本", headers, rows); err != nil {
+		api.Fail(c, err)
+	}
 }
 
 func (h *Handler) Create(c *gin.Context) {

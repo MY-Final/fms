@@ -6,6 +6,7 @@ import (
 
 	"fms-go/internal/common/api"
 	cauth "fms-go/internal/common/auth"
+	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
 
 	"github.com/gin-gonic/gin"
@@ -36,6 +37,7 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	items := v1.Group("/subscription/items")
 	items.GET("", itemQuery, h.PageItems)
 	items.GET("/stats", itemQuery, h.Stats)
+	items.GET("/export", itemQuery, h.ExportItems)
 	items.GET("/:id", itemQuery, h.Detail)
 	items.GET("/:id/payments", paymentQuery, h.ItemPayments)
 	items.POST("", itemAdd, h.CreateItem)
@@ -75,6 +77,21 @@ func (h *Handler) Stats(c *gin.Context) {
 		return
 	}
 	api.OK(c, result)
+}
+
+func (h *Handler) ExportItems(c *gin.Context) {
+	query, ok := h.parseItemQuery(c)
+	if !ok {
+		return
+	}
+	headers, rows, err := h.items.Export(c.Request.Context(), query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	if err := export.WriteResponse(c, c.Query("format"), "subscriptions", "会员订阅", headers, rows); err != nil {
+		api.Fail(c, err)
+	}
 }
 
 func (h *Handler) Detail(c *gin.Context) {

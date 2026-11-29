@@ -6,6 +6,7 @@ import (
 
 	"fms-go/internal/common/api"
 	cauth "fms-go/internal/common/auth"
+	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
 
 	"github.com/gin-gonic/gin"
@@ -28,6 +29,7 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	deletePerm := cauth.RequirePermission(h.db, "bill:item:delete")
 	pay := cauth.RequirePermission(h.db, "bill:payment:add")
 	group.GET("", query, h.List)
+	group.GET("/export", query, h.Export)
 	group.POST("", add, h.Create)
 	group.PUT("/:id", edit, h.Update)
 	group.PUT("/:id/status", edit, h.UpdateStatus)
@@ -51,6 +53,24 @@ func (h *Handler) List(c *gin.Context) {
 		return
 	}
 	api.OK(c, vo)
+}
+
+func (h *Handler) Export(c *gin.Context) {
+	query := QueryDTO{Status: c.Query("status"), Keyword: c.Query("keyword")}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(query.Status, 16, "状态不合法") },
+		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
+	) {
+		return
+	}
+	headers, rows, err := h.svc.Export(c.Request.Context(), query)
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	if err := export.WriteResponse(c, c.Query("format"), "bills", "周期账单", headers, rows); err != nil {
+		api.Fail(c, err)
+	}
 }
 
 func (h *Handler) Create(c *gin.Context) {
