@@ -168,3 +168,31 @@ func FailParam(c *gin.Context, message string) bool {
 	api.Fail(c, appErrors.NewMsg(appErrors.ParamError, message))
 	return false
 }
+
+// ParseDateQuery parses an optional YYYY-MM-DD query parameter.
+func ParseDateQuery(c *gin.Context, name string) (*api.Date, bool) {
+	raw := strings.TrimSpace(c.Query(name))
+	if raw == "" {
+		return nil, true
+	}
+	parsed, err := api.ParseDate(raw)
+	if err != nil {
+		FailParam(c, "参数 "+name+" 格式不正确，期望类型 LocalDate")
+		return nil, false
+	}
+	date := api.Date{Time: parsed}
+	return &date, true
+}
+
+// ParseDateRangeQuery parses optional fromDate and toDate query parameters.
+func ParseDateRangeQuery(c *gin.Context) (*api.Date, *api.Date, bool) {
+	from, ok := ParseDateQuery(c, "fromDate")
+	if !ok {
+		return nil, nil, false
+	}
+	to, ok := ParseDateQuery(c, "toDate")
+	if !ok {
+		return nil, nil, false
+	}
+	return from, to, true
+}
