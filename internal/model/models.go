@@ -593,3 +593,86 @@ type RelayPlatformInventory struct {
 }
 
 func (RelayPlatformInventory) TableName() string { return "relay_platform_inventory" }
+
+type MedicalMember struct {
+	Base
+	TenantID          int64      `gorm:"column:tenant_id"`
+	Name              string     `gorm:"column:name"`
+	Relation          string     `gorm:"column:relation"`
+	BoundUserID       *int64     `gorm:"column:bound_user_id"`
+	Gender            int8       `gorm:"column:gender"`
+	BirthDate         *time.Time `gorm:"column:birth_date"`
+	BloodType         string     `gorm:"column:blood_type"`
+	Allergies         *string    `gorm:"column:allergies"`
+	ChronicConditions *string    `gorm:"column:chronic_conditions"`
+	Remark            *string    `gorm:"column:remark"`
+}
+
+func (MedicalMember) TableName() string { return "medical_member" }
+
+type MedicalVisit struct {
+	Base
+	TenantID         int64           `gorm:"column:tenant_id"`
+	MemberID         int64           `gorm:"column:member_id"`
+	VisitType        string          `gorm:"column:visit_type"`
+	VisitDate        time.Time       `gorm:"column:visit_date"`
+	Hospital         string          `gorm:"column:hospital"`
+	Department       *string         `gorm:"column:department"`
+	Doctor           *string         `gorm:"column:doctor"`
+	Diagnosis        *string         `gorm:"column:diagnosis"`
+	TreatmentSummary *string         `gorm:"column:treatment_summary"`
+	FollowUpDate     *time.Time      `gorm:"column:follow_up_date"`
+	RemindDays       int             `gorm:"column:remind_days"`
+	TotalAmount      decimal.Decimal `gorm:"column:total_amount"`
+	InsuranceAmount  decimal.Decimal `gorm:"column:insurance_amount"`
+	SelfPayAmount    decimal.Decimal `gorm:"column:self_pay_amount"`
+	CommercialAmount decimal.Decimal `gorm:"column:commercial_amount"`
+	ReimburseStatus  string          `gorm:"column:reimburse_status"`
+	Visibility       string          `gorm:"column:visibility"`
+	Remark           *string         `gorm:"column:remark"`
+}
+
+func (MedicalVisit) TableName() string { return "medical_visit" }
+
+type MedicalExpense struct {
+	Base
+	TenantID     int64           `gorm:"column:tenant_id"`
+	MemberID     int64           `gorm:"column:member_id"`
+	VisitID      *int64          `gorm:"column:visit_id"`
+	FeeType      string          `gorm:"column:fee_type"`
+	ItemName     string          `gorm:"column:item_name"`
+	Amount       decimal.Decimal `gorm:"column:amount"`
+	PayChannel   *string         `gorm:"column:pay_channel"`
+	PaidDate     time.Time       `gorm:"column:paid_date"`
+	Reimbursable int8            `gorm:"column:reimbursable"`
+	Remark       *string         `gorm:"column:remark"`
+}
+
+func (MedicalExpense) TableName() string { return "medical_expense" }
+
+type MedicalBodyGoal struct {
+	Base
+	TenantID       int64               `gorm:"column:tenant_id"`
+	MemberID       int64               `gorm:"column:member_id"`
+	HeightCM       decimal.NullDecimal `gorm:"column:height_cm"`
+	StartWeightKG  decimal.NullDecimal `gorm:"column:start_weight_kg"`
+	TargetWeightKG decimal.NullDecimal `gorm:"column:target_weight_kg"`
+	TargetDate     *time.Time          `gorm:"column:target_date"`
+	Remark         *string             `gorm:"column:remark"`
+}
+
+func (MedicalBodyGoal) TableName() string { return "medical_body_goal" }
+
+type MedicalBodyLog struct {
+	Base
+	TenantID   int64               `gorm:"column:tenant_id"`
+	MemberID   int64               `gorm:"column:member_id"`
+	RecordDate time.Time           `gorm:"column:record_date"`
+	WeightKG   decimal.Decimal     `gorm:"column:weight_kg"`
+	BodyFatPct decimal.NullDecimal `gorm:"column:body_fat_pct"`
+	WaistCM    decimal.NullDecimal `gorm:"column:waist_cm"`
+	BMI        decimal.NullDecimal `gorm:"column:bmi"`
+	Remark     *string             `gorm:"column:remark"`
+}
+
+func (MedicalBodyLog) TableName() string { return "medical_body_log" }

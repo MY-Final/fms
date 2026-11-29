@@ -100,6 +100,17 @@ var (
 	SiteCostStatusInvalid = ErrorCode{2875, "状态不合法"}
 	SiteCostDateInvalid   = ErrorCode{2876, "开始日期不能晚于结束日期"}
 
+	MedicalMemberNotFound    = ErrorCode{2881, "就诊人档案不存在"}
+	MedicalMemberInUse       = ErrorCode{2882, "该就诊人仍有就诊或消费记录，无法删除"}
+	MedicalVisitNotFound     = ErrorCode{2883, "就诊记录不存在"}
+	MedicalVisitTypeInvalid  = ErrorCode{2884, "就诊类型不合法"}
+	MedicalReimburseInvalid  = ErrorCode{2885, "报销状态不合法"}
+	MedicalVisibilityInvalid = ErrorCode{2886, "可见性设置不合法"}
+	MedicalAmountInvalid     = ErrorCode{2887, "金额不能为负数"}
+	MedicalExpenseNotFound   = ErrorCode{2888, "医疗消费明细不存在"}
+	MedicalFeeTypeInvalid    = ErrorCode{2889, "消费分类不合法"}
+	MedicalBodyLogNotFound   = ErrorCode{2890, "身材打卡记录不存在"}
+
 	CalendarNotFound        = ErrorCode{2811, "日程不存在"}
 	CalendarTypeInvalid     = ErrorCode{2812, "日程类型不合法"}
 	CalendarStatusInvalid   = ErrorCode{2813, "日程状态不合法"}

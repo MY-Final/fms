@@ -30,6 +30,11 @@ var IgnoreTables = map[string]bool{
 	"sys_mail_config":         true,
 	"sys_notification_config": true,
 	"sys_notification_rule":   true,
+	"medical_member":          true,
+	"medical_visit":           true,
+	"medical_expense":         true,
+	"medical_body_goal":       true,
+	"medical_body_log":        true,
 }
 
 // SoftDeleteTables 是带 deleted tinyint 的表。统一 scope 自动追加 deleted = 0。
@@ -55,6 +60,11 @@ var SoftDeleteTables = map[string]bool{
 	"sys_mail_config":         true,
 	"sys_notification_config": true,
 	"sys_notification_rule":   true,
+	"medical_member":          true,
+	"medical_visit":           true,
+	"medical_expense":         true,
+	"medical_body_goal":       true,
+	"medical_body_log":        true,
 }
 
 // Open 打开 MySQL 连接并注册统一的多租户 / 逻辑删除 scope。

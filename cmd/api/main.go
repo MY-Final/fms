@@ -26,6 +26,7 @@ import (
 	"fms-go/internal/common/trace"
 	"fms-go/internal/config"
 	"fms-go/internal/dict"
+	"fms-go/internal/medical"
 	"fms-go/internal/note"
 	"fms-go/internal/platform/db"
 	"fms-go/internal/platform/mail"
@@ -122,6 +123,7 @@ func main() {
 	relaySyncSvc := relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc})
 	relaySyncHandler := relay.NewSyncHandler(gdb, relaySyncSvc)
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
+	medicalHandler := medical.NewHandler(gdb, medical.NewMemberService(gdb), medical.NewVisitService(gdb), medical.NewExpenseService(gdb), medical.NewBodyService(gdb))
 
 	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc, syncConfigSvc)
 
@@ -142,6 +144,7 @@ func main() {
 	costHandler.RegisterRoutes(v1)
 	relaySyncHandler.RegisterRoutes(v1)
 	dictHandler.RegisterRoutes(v1)
+	medicalHandler.RegisterRoutes(v1)
 	systemHandler.RegisterRoutes(v1)
 
 	// 每天 09:00（Asia/Shanghai）检查到期资产、订阅、账单与运营成本。

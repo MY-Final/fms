@@ -143,6 +143,14 @@ func moduleName(path string) string {
 		return "日程任务"
 	case strings.HasPrefix(path, "/api/v1/notes"):
 		return "记事本"
+	case strings.HasPrefix(path, "/api/v1/medical/members"):
+		return "健康档案"
+	case strings.HasPrefix(path, "/api/v1/medical/visits"):
+		return "就诊记录"
+	case strings.HasPrefix(path, "/api/v1/medical/expenses"):
+		return "医疗消费"
+	case strings.HasPrefix(path, "/api/v1/medical/body"):
+		return "身材管理"
 	case strings.HasPrefix(path, "/api/v1/relay/revenues"):
 		return "站点收入"
 	case strings.HasPrefix(path, "/api/v1/relay/checkins"):
