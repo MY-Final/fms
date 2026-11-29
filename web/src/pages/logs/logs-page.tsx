@@ -33,7 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { DatePicker } from "@/components/shared/date-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { useAuth } from "@/lib/auth"
 import { logModuleLabels, permissionCodes } from "@/lib/constants"
@@ -49,8 +49,7 @@ export function LogsPage() {
   const debouncedOpKeyword = useDebouncedValue(opKeyword, 300)
   const [opModule, setOpModule] = useState("")
   const [opSuccess, setOpSuccess] = useState("")
-  const [opFrom, setOpFrom] = useState("")
-  const [opTo, setOpTo] = useState("")
+  const [opRange, setOpRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [opPage, setOpPage] = useState(1)
   const [opSize, setOpSize] = useState(20)
   const [selectedOp, setSelectedOp] = useState<OperationLogVO | null>(null)
@@ -58,8 +57,7 @@ export function LogsPage() {
   const [loginKeyword, setLoginKeyword] = useState("")
   const debouncedLoginKeyword = useDebouncedValue(loginKeyword, 300)
   const [loginSuccess, setLoginSuccess] = useState("")
-  const [loginFrom, setLoginFrom] = useState("")
-  const [loginTo, setLoginTo] = useState("")
+  const [loginRange, setLoginRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [loginPage, setLoginPage] = useState(1)
   const [loginSize, setLoginSize] = useState(20)
   const [selectedLogin, setSelectedLogin] = useState<LoginLogVO | null>(null)
@@ -68,7 +66,7 @@ export function LogsPage() {
   const canLogins = hasPermission(permissionCodes.logLogin)
 
   const operationsQuery = useQuery({
-    queryKey: ["logs", "operations", opPage, opSize, debouncedOpKeyword, opModule, opSuccess, opFrom, opTo],
+    queryKey: ["logs", "operations", opPage, opSize, debouncedOpKeyword, opModule, opSuccess, opRange.from, opRange.to],
     queryFn: () =>
       fetchOperationLogs({
         current: opPage,
@@ -76,23 +74,23 @@ export function LogsPage() {
         keyword: debouncedOpKeyword || undefined,
         module: opModule || undefined,
         success: opSuccess === "" ? undefined : Number(opSuccess),
-        fromDate: opFrom || undefined,
-        toDate: opTo || undefined,
+        fromDate: opRange.from || undefined,
+        toDate: opRange.to || undefined,
       }),
     enabled: canOperations,
     placeholderData: (previous) => previous,
   })
 
   const loginsQuery = useQuery({
-    queryKey: ["logs", "logins", loginPage, loginSize, debouncedLoginKeyword, loginSuccess, loginFrom, loginTo],
+    queryKey: ["logs", "logins", loginPage, loginSize, debouncedLoginKeyword, loginSuccess, loginRange.from, loginRange.to],
     queryFn: () =>
       fetchLoginLogs({
         current: loginPage,
         size: loginSize,
         keyword: debouncedLoginKeyword || undefined,
         success: loginSuccess === "" ? undefined : Number(loginSuccess),
-        fromDate: loginFrom || undefined,
-        toDate: loginTo || undefined,
+        fromDate: loginRange.from || undefined,
+        toDate: loginRange.to || undefined,
       }),
     enabled: canLogins,
     placeholderData: (previous) => previous,
@@ -171,18 +169,13 @@ export function LogsPage() {
                     <SelectItem value="0">失败</SelectItem>
                   </SelectContent>
                 </Select>
-                <DatePicker
-                  value={opFrom}
-                  onChange={(value) => { setOpFrom(value); setOpPage(1) }}
-                  className="w-[140px]"
-                  title="开始日期"
-                />
-                <span className="text-[11px] text-muted-foreground">至</span>
-                <DatePicker
-                  value={opTo}
-                  onChange={(value) => { setOpTo(value); setOpPage(1) }}
-                  className="w-[140px]"
-                  title="结束日期"
+                <DateRangePicker
+                  value={opRange}
+                  onChange={(next) => {
+                    setOpRange(next)
+                    setOpPage(1)
+                  }}
+                  clearable
                 />
                 <Button
                   variant="ghost"
@@ -191,8 +184,7 @@ export function LogsPage() {
                     setOpKeyword("")
                     setOpModule("")
                     setOpSuccess("")
-                    setOpFrom("")
-                    setOpTo("")
+                    setOpRange({ preset: "all", from: "", to: "" })
                   }}
                 >
                   <SearchX /> 清空
@@ -284,18 +276,13 @@ export function LogsPage() {
                     <SelectItem value="0">失败</SelectItem>
                   </SelectContent>
                 </Select>
-                <DatePicker
-                  value={loginFrom}
-                  onChange={(value) => { setLoginFrom(value); setLoginPage(1) }}
-                  className="w-[140px]"
-                  title="开始日期"
-                />
-                <span className="text-[11px] text-muted-foreground">至</span>
-                <DatePicker
-                  value={loginTo}
-                  onChange={(value) => { setLoginTo(value); setLoginPage(1) }}
-                  className="w-[140px]"
-                  title="结束日期"
+                <DateRangePicker
+                  value={loginRange}
+                  onChange={(next) => {
+                    setLoginRange(next)
+                    setLoginPage(1)
+                  }}
+                  clearable
                 />
                 <Button
                   variant="ghost"
@@ -303,8 +290,7 @@ export function LogsPage() {
                   onClick={() => {
                     setLoginKeyword("")
                     setLoginSuccess("")
-                    setLoginFrom("")
-                    setLoginTo("")
+                    setLoginRange({ preset: "all", from: "", to: "" })
                   }}
                 >
                   <SearchX /> 清空

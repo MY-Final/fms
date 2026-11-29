@@ -19,7 +19,7 @@ import {
   fetchSiteRevenueStats,
   syncSiteRevenues,
 } from "@/api/relay"
-import { DatePicker } from "@/components/shared/date-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
@@ -82,8 +82,7 @@ export function RevenuePage() {
   const [status, setStatus] = useState("")
   const [source, setSource] = useState("")
   const [siteName, setSiteName] = useState("")
-  const [fromDate, setFromDate] = useState("")
-  const [toDate, setToDate] = useState("")
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(20)
   const [formOpen, setFormOpen] = useState(false)
@@ -137,7 +136,7 @@ export function RevenuePage() {
     staleTime: 60_000,
   })
   const listQuery = useQuery({
-    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, siteName, fromDate, toDate],
+    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, siteName, dateRange.from, dateRange.to],
     queryFn: () =>
       fetchSiteRevenuePage({
         current: page,
@@ -146,8 +145,8 @@ export function RevenuePage() {
         status: status || undefined,
         source: source || undefined,
         siteName: siteName || undefined,
-        fromDate: fromDate || undefined,
-        toDate: toDate || undefined,
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
       }),
     placeholderData: (previous) => previous,
   })
@@ -287,18 +286,13 @@ export function RevenuePage() {
                 ))}
               </SelectContent>
             </Select>
-            <DatePicker
-              value={fromDate}
-              onChange={(value) => { setFromDate(value); setPage(1) }}
-              className="w-[136px]"
-              title="开始日期"
-            />
-            <span className="text-[11px] text-muted-foreground">至</span>
-            <DatePicker
-              value={toDate}
-              onChange={(value) => { setToDate(value); setPage(1) }}
-              className="w-[136px]"
-              title="结束日期"
+            <DateRangePicker
+              value={dateRange}
+              onChange={(next) => {
+                setDateRange(next)
+                setPage(1)
+              }}
+              clearable
             />
             <Button
               variant="ghost"
@@ -308,8 +302,7 @@ export function RevenuePage() {
                 setSource("")
                 setStatus("")
                 setSiteName("")
-                setFromDate("")
-                setToDate("")
+                setDateRange({ preset: "all", from: "", to: "" })
                 setPage(1)
               }}
             >

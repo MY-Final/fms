@@ -53,7 +53,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { DatePicker } from "@/components/shared/date-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { SubscriptionDetailDialog } from "@/pages/subscriptions/subscription-detail-dialog"
@@ -103,8 +103,7 @@ export function SubscriptionsPage() {
   const [paymentKeyword, setPaymentKeyword] = useState("")
   const debouncedPaymentKeyword = useDebouncedValue(paymentKeyword, 350)
   const [paymentSubscription, setPaymentSubscription] = useState("")
-  const [paymentFrom, setPaymentFrom] = useState("")
-  const [paymentTo, setPaymentTo] = useState("")
+  const [paymentRange, setPaymentRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [paymentPage, setPaymentPage] = useState(1)
   const [paymentSize, setPaymentSize] = useState(20)
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
@@ -145,15 +144,15 @@ export function SubscriptionsPage() {
   })
 
   const paymentsQuery = useQuery({
-    queryKey: ["payments", paymentPage, paymentSize, debouncedPaymentKeyword, paymentSubscription, paymentFrom, paymentTo],
+    queryKey: ["payments", paymentPage, paymentSize, debouncedPaymentKeyword, paymentSubscription, paymentRange.from, paymentRange.to],
     queryFn: () =>
       fetchPaymentPage({
         current: paymentPage,
         size: paymentSize,
         keyword: debouncedPaymentKeyword || undefined,
         subscriptionId: paymentSubscription || undefined,
-        fromDate: paymentFrom || undefined,
-        toDate: paymentTo || undefined,
+        fromDate: paymentRange.from || undefined,
+        toDate: paymentRange.to || undefined,
       }),
     placeholderData: (previous) => previous,
     enabled: tab === "payments",
@@ -420,23 +419,13 @@ export function SubscriptionsPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <DatePicker
-                  value={paymentFrom}
-                  onChange={(value) => {
-                    setPaymentFrom(value)
+                <DateRangePicker
+                  value={paymentRange}
+                  onChange={(next) => {
+                    setPaymentRange(next)
                     setPaymentPage(1)
                   }}
-                  className="w-[140px]"
-                  title="开始日期"
-                />
-                <DatePicker
-                  value={paymentTo}
-                  onChange={(value) => {
-                    setPaymentTo(value)
-                    setPaymentPage(1)
-                  }}
-                  className="w-[140px]"
-                  title="结束日期"
+                  clearable
                 />
                 {canPayment && (
                   <Button size="sm" onClick={() => { setEditingPayment(null); setPaymentDialogOpen(true) }}>

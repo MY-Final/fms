@@ -31,7 +31,7 @@ import {
   fetchSiteCostStats,
 } from "@/api/relay"
 import { useConfirm } from "@/components/shared/confirm-dialog"
-import { DatePicker } from "@/components/shared/date-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
@@ -151,8 +151,7 @@ export function CostPage() {
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [costType, setCostType] = useState("")
   const [status, setStatus] = useState("")
-  const [fromDate, setFromDate] = useState("")
-  const [toDate, setToDate] = useState("")
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(20)
   const [formOpen, setFormOpen] = useState(false)
@@ -179,7 +178,7 @@ export function CostPage() {
     staleTime: 60_000,
   })
   const listQuery = useQuery({
-    queryKey: ["relay-costs", page, size, debouncedKeyword, costType, status, fromDate, toDate],
+    queryKey: ["relay-costs", page, size, debouncedKeyword, costType, status, dateRange.from, dateRange.to],
     queryFn: () =>
       fetchSiteCostPage({
         current: page,
@@ -187,8 +186,8 @@ export function CostPage() {
         keyword: debouncedKeyword || undefined,
         costType: costType || undefined,
         status: status || undefined,
-        fromDate: fromDate || undefined,
-        toDate: toDate || undefined,
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
       }),
     placeholderData: (previous) => previous,
   })
@@ -460,18 +459,13 @@ export function CostPage() {
                 ))}
               </SelectContent>
             </Select>
-            <DatePicker
-              value={fromDate}
-              onChange={(value) => { setFromDate(value); setPage(1) }}
-              className="w-[136px]"
-              title="开始日期"
-            />
-            <span className="text-[11px] text-muted-foreground">至</span>
-            <DatePicker
-              value={toDate}
-              onChange={(value) => { setToDate(value); setPage(1) }}
-              className="w-[136px]"
-              title="结束日期"
+            <DateRangePicker
+              value={dateRange}
+              onChange={(next) => {
+                setDateRange(next)
+                setPage(1)
+              }}
+              clearable
             />
             <Button
               variant="ghost"
@@ -480,8 +474,7 @@ export function CostPage() {
                 setKeyword("")
                 setCostType("")
                 setStatus("")
-                setFromDate("")
-                setToDate("")
+                setDateRange({ preset: "all", from: "", to: "" })
                 setPage(1)
               }}
             >
