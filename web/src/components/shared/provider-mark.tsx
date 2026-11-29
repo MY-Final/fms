@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from "react"
+
 import Claude from "@lobehub/icons/es/Claude/components/Color"
 import ClaudeCode from "@lobehub/icons/es/ClaudeCode/components/Mono"
 import Cohere from "@lobehub/icons/es/Cohere/components/Color"
@@ -27,6 +29,12 @@ import Suno from "@lobehub/icons/es/Suno/components/Mono"
 import XAI from "@lobehub/icons/es/XAI/components/Mono"
 import Yuanbao from "@lobehub/icons/es/Yuanbao/components/Color"
 import Zhipu from "@lobehub/icons/es/Zhipu/components/Color"
+import Bilibili from "@lobehub/icons/es/Bilibili/components/Color"
+import Baidu from "@lobehub/icons/es/Baidu/components/Color"
+import Apple from "@lobehub/icons/es/Apple/components/Mono"
+import Microsoft from "@lobehub/icons/es/Microsoft/components/Color"
+import Notion from "@lobehub/icons/es/Notion/components/Mono"
+import Github from "@lobehub/icons/es/Github/components/Mono"
 import type { IconType } from "@lobehub/icons/es/types"
 
 import { cn } from "@/lib/utils"
@@ -69,21 +77,21 @@ const aiBrands: BrandIcon[] = [
   { keys: ["spark", "讯飞星火", "星火"], icon: Spark },
 ]
 
+// 国内常用的消费类订阅品牌：lobehub/icons 里有官方彩色图标的直接复用
+const consumerBrands: BrandIcon[] = [
+  { keys: ["bilibili", "哔哩哔哩", "b站"], icon: Bilibili },
+  { keys: ["baidu", "百度"], icon: Baidu },
+  { keys: ["apple", "icloud"], icon: Apple },
+  { keys: ["microsoft", "office", "365"], icon: Microsoft },
+  { keys: ["notion"], icon: Notion },
+  { keys: ["github"], icon: Github },
+]
+
 const presets = [
   {
     keys: ["quark", "夸克"],
     label: "夸",
     background: "linear-gradient(135deg, #2563eb, #38bdf8)",
-  },
-  {
-    keys: ["apple", "icloud"],
-    label: "i",
-    background: "linear-gradient(135deg, #475569, #94a3b8)",
-  },
-  {
-    keys: ["microsoft", "office", "github"],
-    label: "M",
-    background: "linear-gradient(135deg, #0ea5e9, #6366f1)",
   },
   {
     keys: ["netflix", "spotify", "youtube", "爱奇艺", "腾讯视频"],
@@ -92,21 +100,74 @@ const presets = [
   },
 ]
 
+function hostOf(website?: string | null) {
+  const raw = website?.trim()
+  if (!raw) return null
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`)
+    return url.hostname.replace(/^www\./, "") || null
+  } catch {
+    return null
+  }
+}
+
+// 品牌表里没有的服务，用站点 favicon 兜底；加载失败再退回首字
+function FaviconMark({
+  domain,
+  size,
+  className,
+  fallback,
+}: {
+  domain: string
+  size: number
+  className?: string
+  fallback: ReactNode
+}) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <>{fallback}</>
+
+  return (
+    <span
+      className={cn(
+        "inline-flex flex-none items-center justify-center overflow-hidden rounded-md border border-border bg-card",
+        className,
+      )}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <img
+        src={`https://favicon.im/${domain}?larger=true`}
+        alt=""
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className="object-contain"
+        style={{ width: Math.round(size * 0.7), height: Math.round(size * 0.7) }}
+        onError={() => setFailed(true)}
+      />
+    </span>
+  )
+}
+
 export function ProviderMark({
   vendor,
   name,
+  website,
   size = 34,
   className,
 }: {
   vendor?: string | null
   name?: string | null
+  website?: string | null
   size?: number
   className?: string
 }) {
   const text = `${vendor ?? ""} ${name ?? ""}`.toLowerCase()
-  const brand = aiBrands.find((item) => item.keys.some((key) => text.includes(key)))
+  const brand = [...aiBrands, ...consumerBrands].find((item) =>
+    item.keys.some((key) => text.includes(key)),
+  )
   const preset = presets.find((item) => item.keys.some((key) => text.includes(key)))
   const boxStyle = { width: size, height: size }
+  const domain = hostOf(website)
 
   if (brand) {
     const Icon = brand.icon
@@ -125,7 +186,7 @@ export function ProviderMark({
   }
 
   const label = (vendor || name || "?").trim().slice(0, 2).toUpperCase()
-  return (
+  const fallback = (
     <span
       className={cn(
         "inline-flex flex-none items-center justify-center rounded-md font-semibold tracking-[-0.02em] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]",
@@ -141,4 +202,10 @@ export function ProviderMark({
       {preset?.label ?? label}
     </span>
   )
+
+  if (domain) {
+    return <FaviconMark domain={domain} size={size} className={className} fallback={fallback} />
+  }
+
+  return fallback
 }

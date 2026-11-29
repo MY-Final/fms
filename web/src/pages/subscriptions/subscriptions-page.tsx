@@ -491,7 +491,12 @@ export function SubscriptionsPage() {
                             className="group flex w-full max-w-full items-center gap-2.5 text-left"
                             onClick={() => openDetail(item)}
                           >
-                            <ProviderMark vendor={item.vendor} name={item.name} size={34} />
+                            <ProviderMark
+                              vendor={item.vendor}
+                              name={item.name}
+                              website={item.website}
+                              size={34}
+                            />
                             <span className="min-w-0">
                               <div className="truncate text-[13px] font-medium group-hover:text-primary">{item.name}</div>
                               <div className="mt-0.5 truncate text-[11px] text-muted-foreground">

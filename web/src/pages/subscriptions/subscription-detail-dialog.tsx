@@ -173,7 +173,12 @@ export function SubscriptionDetailDialog({
           <DialogHeader className="border-b border-border px-6 py-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
-                <ProviderMark vendor={detail?.vendor} name={detail?.name} size={48} />
+                <ProviderMark
+                  vendor={detail?.vendor}
+                  name={detail?.name}
+                  website={detail?.website}
+                  size={48}
+                />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <DialogTitle className="text-lg">{detail?.name}</DialogTitle>
