@@ -1,6 +1,6 @@
 .env
 bin/
-logs/
+/logs/
 *.log
 *.exe
 .DS_Store
