@@ -1,4 +1,5 @@
 export type RelayRechargeStatus = 'PAID' | 'PENDING' | 'REFUNDED'
+export type RelaySettlementType = 'PREPAID' | 'CREDIT'
 
 export interface RelayRechargeVO {
   id: string
@@ -12,9 +13,19 @@ export interface RelayRechargeVO {
   paymentChannel: string | null
   transactionNo: string | null
   status: RelayRechargeStatus
+  settlementType: RelaySettlementType
+  settlementMonth: string | null
+  settledTime: string | null
   remark: string | null
   createTime: string | null
   updateTime: string | null
+}
+
+export interface PlatformPendingVO {
+  platform: string
+  amount: number
+  creditAmount: number
+  count: number
 }
 
 export interface RelayRechargeStatsVO {
@@ -22,6 +33,9 @@ export interface RelayRechargeStatsVO {
   monthAmount: number
   pendingAmount: number
   pendingCount: number
+  creditPendingAmount: number
+  creditPendingCount: number
+  creditPendingByPlatform: PlatformPendingVO[]
   totalCount: number
   lastPaidTime: string | null
 }
@@ -36,6 +50,17 @@ export interface RelayRechargePayload {
   paymentChannel?: string
   transactionNo?: string
   status: RelayRechargeStatus
+  settlementType?: RelaySettlementType
+  settlementMonth?: string
+  remark?: string
+}
+
+export interface RelaySettlePayload {
+  ids: string[]
+  totalPaidAmount?: number
+  settledTime?: string
+  paymentChannel?: string
+  transactionNo?: string
   remark?: string
 }
 
@@ -45,6 +70,8 @@ export interface RelayRechargeQuery {
   keyword?: string
   status?: string
   platform?: string
+  settlementType?: string
+  settlementMonth?: string
   fromDate?: string
   toDate?: string
 }

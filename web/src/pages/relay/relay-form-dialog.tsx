@@ -26,7 +26,7 @@ import { Autocomplete } from "@/components/shared/autocomplete"
 import { relayStatusLabels } from "@/lib/constants"
 import { useDictionary } from "@/lib/dict"
 import { datetimeInputValue, formatMoney, nowLocalInput, toNumber } from "@/lib/format"
-import type { RelayRechargeVO, RelayRechargePayload } from "@/types/relay"
+import type { RelayRechargeVO, RelayRechargePayload, RelaySettlementType } from "@/types/relay"
 
 export function RelayFormDialog({
   open,
@@ -50,6 +50,8 @@ export function RelayFormDialog({
   const [channel, setChannel] = useState("")
   const [transactionNo, setTransactionNo] = useState("")
   const [status, setStatus] = useState("PAID")
+  const [settlementType, setSettlementType] = useState<RelaySettlementType>("PREPAID")
+  const [settlementMonth, setSettlementMonth] = useState("")
   const [remark, setRemark] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const editing = Boolean(recharge)
@@ -66,18 +68,23 @@ export function RelayFormDialog({
       setChannel(recharge.paymentChannel ?? "")
       setTransactionNo(recharge.transactionNo ?? "")
       setStatus(recharge.status)
+      setSettlementType(recharge.settlementType ?? "PREPAID")
+      setSettlementMonth(recharge.settlementMonth ?? "")
       setRemark(recharge.remark ?? "")
       return
     }
+    const nowInput = nowLocalInput()
     setPlatform("")
     setAccountLabel("")
     setAmount("")
     setCreditAmount("")
     setCreditCurrency("USD")
-    setPaidTime(nowLocalInput())
+    setPaidTime(nowInput)
     setChannel("")
     setTransactionNo("")
     setStatus("PAID")
+    setSettlementType("PREPAID")
+    setSettlementMonth(nowInput.slice(0, 7))
     setRemark("")
   }, [open, recharge])
 
@@ -92,7 +99,13 @@ export function RelayFormDialog({
       toast.error("请输入上游平台")
       return
     }
-    if (toNumber(amount) <= 0) {
+    const numAmount = amount.trim() === "" ? 0 : toNumber(amount)
+    if (settlementType === "CREDIT") {
+      if (numAmount < 0) {
+        toast.error("垫资金额不能为负数")
+        return
+      }
+    } else if (numAmount <= 0) {
       toast.error("实付金额必须大于 0")
       return
     }
@@ -104,16 +117,18 @@ export function RelayFormDialog({
       toast.error("请选择充值时间")
       return
     }
-    const payload = {
+    const payload: RelayRechargePayload = {
       platform: platform.trim(),
       accountLabel: accountLabel.trim(),
-      amount: toNumber(amount),
+      amount: numAmount,
       creditAmount: creditAmount.trim() ? toNumber(creditAmount) : null,
       creditCurrency,
       paidTime: paidTime.length === 16 ? `${paidTime}:00` : paidTime,
       paymentChannel: channel,
       transactionNo: transactionNo.trim(),
       status: status as RelayRechargePayload["status"],
+      settlementType,
+      settlementMonth: settlementType === "CREDIT" ? (settlementMonth.trim() || paidTime.slice(0, 7)) : undefined,
       remark: remark.trim(),
     }
     setSubmitting(true)
@@ -152,8 +167,50 @@ export function RelayFormDialog({
             <Field label="账号 / 分组">
               <Input value={accountLabel} onChange={(event) => setAccountLabel(event.target.value)} placeholder="可选" />
             </Field>
-            <Field label="实付金额（CNY）" required>
-              <Input type="number" min={0.01} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <Field label="结算方式">
+              <Select
+                value={settlementType}
+                onValueChange={(v) => {
+                  const next = v as RelaySettlementType
+                  setSettlementType(next)
+                  if (!editing) {
+                    if (next === "CREDIT") {
+                      setStatus("PENDING")
+                      if (!settlementMonth) setSettlementMonth(paidTime.slice(0, 7))
+                      if (!amount) setAmount("0")
+                    } else {
+                      setStatus("PAID")
+                    }
+                  }
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PREPAID">现结（立即付款）</SelectItem>
+                  <SelectItem value="CREDIT">供应商垫资（月结挂账）</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            {settlementType === "CREDIT" && (
+              <Field label="所属账期（YYYY-MM）">
+                <Input
+                  value={settlementMonth}
+                  onChange={(e) => setSettlementMonth(e.target.value)}
+                  placeholder="2026-11"
+                  maxLength={7}
+                />
+              </Field>
+            )}
+            <Field label={settlementType === "CREDIT" ? "约定/预估金额（CNY，可填 0）" : "实付金额（CNY）"} required>
+              <Input
+                type="number"
+                min={settlementType === "CREDIT" ? 0 : 0.01}
+                step="0.01"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
             </Field>
             <Field label="到账额度">
               <Input

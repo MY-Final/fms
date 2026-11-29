@@ -5,6 +5,7 @@ import type {
   RelayRechargeQuery,
   RelayRechargeStatsVO,
   RelayRechargeVO,
+  RelaySettlePayload,
   SiteCheckinPayload,
   SiteCheckinQuery,
   SiteCheckinStatsVO,
@@ -36,6 +37,9 @@ export const updateRelayRecharge = (id: string, payload: RelayRechargePayload) =
 
 export const deleteRelayRecharge = (id: string) =>
   api.delete<void>(`/relay/recharges/${id}`)
+
+export const settleRelayRecharges = (payload: RelaySettlePayload) =>
+  api.post<{ settledCount: number }>('/relay/recharges/settle', payload)
 
 export const fetchSiteRevenuePage = (query: SiteRevenueQuery) =>
   api.get<PageResult<SiteRevenueVO>>('/relay/revenues', { params: query })

@@ -29,6 +29,7 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.GET("/stats", query, h.Stats)
 	group.GET("/platforms", query, h.Platforms)
 	group.POST("", add, h.Create)
+	group.POST("/settle", edit, h.Settle)
 	group.PUT("/:id", edit, h.Update)
 	group.DELETE("/:id", deletePerm, h.Delete)
 
@@ -119,12 +120,47 @@ func (h *Handler) Delete(c *gin.Context) {
 	api.OK(c, nil)
 }
 
+func (h *Handler) Settle(c *gin.Context) {
+	var dto SettleDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string {
+			if len(dto.IDs) == 0 {
+				return "请选择需要结算的记录"
+			}
+			return ""
+		},
+		func() string { return digitsValid(dto.TotalPaidAmount, 10, 2, "实付总额最多 10 位整数、2 位小数") },
+		func() string { return web.MaxLen(dto.PaymentChannel, 32, "支付方式最多 32 个字符") },
+		func() string { return web.MaxLen(dto.TransactionNo, 64, "订单号最多 64 个字符") },
+		func() string { return web.MaxLen(dto.Remark, 500, "备注最多 500 个字符") },
+	) {
+		return
+	}
+	count, err := h.svc.Settle(c.Request.Context(), dto)
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, map[string]int64{"settledCount": count})
+}
+
 func (h *Handler) parseQuery(c *gin.Context) (QueryDTO, bool) {
-	query := QueryDTO{Keyword: c.Query("keyword"), Status: c.Query("status"), Platform: c.Query("platform")}
+	query := QueryDTO{
+		Keyword:         c.Query("keyword"),
+		Status:          c.Query("status"),
+		Platform:        c.Query("platform"),
+		SettlementType:  c.Query("settlementType"),
+		SettlementMonth: c.Query("settlementMonth"),
+	}
 	if !web.Validate(web.Failer(c),
 		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
 		func() string { return web.MaxLen(query.Status, 16, "充值状态不合法") },
 		func() string { return web.MaxLen(query.Platform, 100, "上游平台最多 100 个字符") },
+		func() string { return web.MaxLen(query.SettlementType, 16, "结算方式不合法") },
+		func() string { return web.MaxLen(query.SettlementMonth, 7, "账期格式应为 YYYY-MM") },
 	) {
 		return query, false
 	}
@@ -147,14 +183,20 @@ func validateRelay(c *gin.Context, dto CreateDTO) bool {
 			if dto.Amount == nil {
 				return "请输入实付金额"
 			}
-			return ""
-		},
-		func() string {
-			if dto.Amount != nil && dto.Amount.LessThan(decimal.RequireFromString("0.01")) {
+			isCredit := strings.EqualFold(strings.TrimSpace(dto.SettlementType), SettlementCredit)
+			if isCredit {
+				if dto.Amount.IsNegative() {
+					return "垫资金额不能为负数"
+				}
+				return ""
+			}
+			if dto.Amount.LessThan(decimal.RequireFromString("0.01")) {
 				return "实付金额必须大于 0"
 			}
 			return ""
 		},
+		func() string { return web.MaxLen(dto.SettlementType, 16, "结算方式不合法") },
+		func() string { return web.MaxLen(dto.SettlementMonth, 7, "账期格式应为 YYYY-MM") },
 		func() string { return digitsValid(dto.Amount, 10, 2, "实付金额最多 10 位整数、2 位小数") },
 		func() string {
 			if dto.CreditAmount != nil && dto.CreditAmount.LessThan(decimal.RequireFromString("0.01")) {

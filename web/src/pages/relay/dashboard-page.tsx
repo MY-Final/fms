@@ -25,6 +25,7 @@ import {
   fetchRelayInventory,
   fetchRelayRechargePage,
   fetchRelayRechargeStats,
+  fetchSiteCheckinPage,
   fetchSiteCheckinStats,
   fetchSiteCostPage,
   fetchSiteCostStats,
@@ -32,6 +33,11 @@ import {
   fetchSiteRevenueStats,
   syncRelayAll,
 } from "@/api/relay"
+import {
+  DateRangePicker,
+  resolvePresetRange,
+  type DateRangeValue,
+} from "@/components/shared/date-range-picker"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -77,6 +83,10 @@ function MoneyValue({
 export function BusinessDashboardPage() {
   const { hasPermission } = useAuth()
   const navigate = useNavigate()
+  const [dateRange, setDateRange] = useState<DateRangeValue>(() => {
+    const r = resolvePresetRange("month")
+    return { preset: "month", from: r.from, to: r.to }
+  })
   const [rangeMode, setRangeMode] = useState<"month" | "7d" | "30d" | "monthly">("month")
 
   const canRecharge = hasPermission(permissionCodes.relayQuery)
@@ -138,6 +148,28 @@ export function BusinessDashboardPage() {
     enabled: canCheckin,
   })
 
+  const todayIso = useMemo(() => {
+    const now = new Date()
+    const offset = now.getTimezoneOffset() * 60_000
+    return new Date(now.getTime() - offset).toISOString().slice(0, 10)
+  }, [])
+
+  const checkinRangeQ = useQuery({
+    queryKey: ["relay-checkin-range", dateRange.from, dateRange.to],
+    queryFn: () =>
+      fetchSiteCheckinPage({
+        current: 1,
+        size: 200,
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
+      }),
+    enabled:
+      canCheckin &&
+      dateRange.preset !== "all" &&
+      dateRange.preset !== "month" &&
+      Boolean(dateRange.from || dateRange.to),
+  })
+
   const inventoryQ = useQuery({
     queryKey: ["relay-inventory"],
     queryFn: fetchRelayInventory,
@@ -148,6 +180,9 @@ export function BusinessDashboardPage() {
   const monthRevenue = Number(revenueStatsQ.data?.monthAmount ?? 0)
   const totalRecharge = Number(rechargeStatsQ.data?.totalAmount ?? 0)
   const monthRecharge = Number(rechargeStatsQ.data?.monthAmount ?? 0)
+  const pendingRecharge = Number(rechargeStatsQ.data?.pendingAmount ?? 0)
+  const pendingRechargeCount = Number(rechargeStatsQ.data?.pendingCount ?? 0)
+  const pendingByPlatform = rechargeStatsQ.data?.creditPendingByPlatform ?? []
   const totalOpCost = Number(costStatsQ.data?.totalCnyAmount ?? 0)
   const monthOpCost = Number(costStatsQ.data?.monthCnyAmount ?? 0)
 
@@ -162,6 +197,148 @@ export function BusinessDashboardPage() {
   const recharges = rechargeListQ.data?.records ?? []
   const revenues = revenueListQ.data?.records ?? []
   const costs = costListQ.data?.records ?? []
+
+  const rangeSummary = useMemo(() => {
+    const inRange = (dateStr: string) => {
+      const d = dateStr.slice(0, 10)
+      if (dateRange.from && d < dateRange.from) return false
+      if (dateRange.to && d > dateRange.to) return false
+      return true
+    }
+    let rev = 0
+    let revCount = 0
+    for (const item of revenues) {
+      if (item.status !== "PAID") continue
+      if (inRange(item.receivedTime)) {
+        rev += Number(item.amount) || 0
+        revCount += 1
+      }
+    }
+    let recharge = 0
+    for (const item of recharges) {
+      if (item.status !== "PAID") continue
+      const dt = item.settledTime ?? item.paidTime
+      if (inRange(dt)) {
+        recharge += Number(item.amount) || 0
+      }
+    }
+    let opCost = 0
+    for (const item of costs) {
+      if (inRange(item.paidDate)) {
+        opCost += Number(item.cnyAmount) || 0
+      }
+    }
+    let checkinQuota = 0
+    let checkinTimes = 0
+    for (const item of checkinRangeQ.data?.records ?? []) {
+      checkinQuota += Number(item.quotaAmount) || 0
+      checkinTimes += Number(item.checkinCount) || 0
+    }
+    const outflow = recharge + opCost
+    const profit = rev - outflow
+    const margin = rev > 0 ? Math.round((profit / rev) * 1000) / 10 : 0
+    return { rev, revCount, recharge, opCost, outflow, profit, margin, checkinQuota, checkinTimes }
+  }, [revenues, recharges, costs, checkinRangeQ.data?.records, dateRange.from, dateRange.to])
+
+  const monthSummary = useMemo(() => {
+    const monthPrefix = todayIso.slice(0, 7)
+    let revCount = 0
+    for (const item of revenues) {
+      if (item.status === "PAID" && item.receivedTime.slice(0, 7) === monthPrefix) {
+        revCount += 1
+      }
+    }
+    const outflow = monthRecharge + monthOpCost
+    const margin = monthRevenue > 0 ? Math.round((monthProfit / monthRevenue) * 1000) / 10 : 0
+    return {
+      rev: monthRevenue,
+      revCount,
+      recharge: monthRecharge,
+      opCost: monthOpCost,
+      outflow,
+      profit: monthProfit,
+      margin,
+      checkinQuota: Number(checkinStatsQ.data?.monthQuota ?? 0),
+      checkinTimes: Number(checkinStatsQ.data?.monthCheckins ?? 0),
+    }
+  }, [revenues, todayIso, monthRevenue, monthRecharge, monthOpCost, monthProfit, checkinStatsQ.data])
+
+  const activeKpi = useMemo(() => {
+    if (dateRange.preset === "all") {
+      return {
+        isAll: true,
+        periodLabel: "全部",
+        profitLabel: "累计净利润",
+        revenueLabel: "站点实收",
+        outflowLabel: "现金总支出",
+        checkinLabel: "签到营销补贴",
+        profit: netProfit,
+        margin: marginPct,
+        rev: totalRevenue,
+        revCount: revenueStatsQ.data?.totalCount ?? 0,
+        recharge: totalRecharge,
+        opCost: totalOpCost,
+        outflow: totalOutflow,
+        checkinQuota: Number(checkinStatsQ.data?.totalQuota ?? 0),
+        checkinTimes: Number(checkinStatsQ.data?.totalCheckins ?? 0),
+      }
+    }
+    if (dateRange.preset === "month") {
+      return {
+        isAll: false,
+        periodLabel: "本月",
+        profitLabel: "本月净利润",
+        revenueLabel: "本月实收",
+        outflowLabel: "本月支出",
+        checkinLabel: "本月签到补贴",
+        profit: monthSummary.profit,
+        margin: monthSummary.margin,
+        rev: monthSummary.rev,
+        revCount: monthSummary.revCount,
+        recharge: monthSummary.recharge,
+        opCost: monthSummary.opCost,
+        outflow: monthSummary.outflow,
+        checkinQuota: monthSummary.checkinQuota,
+        checkinTimes: monthSummary.checkinTimes,
+      }
+    }
+    const presetNames: Record<string, string> = {
+      today: "今日",
+      "7d": "近 7 天",
+      week: "本周",
+      "30d": "近 30 天",
+    }
+    const label = presetNames[dateRange.preset] ?? "区间"
+    return {
+      isAll: false,
+      periodLabel: label,
+      profitLabel: `${label}净利润`,
+      revenueLabel: `${label}实收`,
+      outflowLabel: `${label}支出`,
+      checkinLabel: `${label}签到补贴`,
+      profit: rangeSummary.profit,
+      margin: rangeSummary.margin,
+      rev: rangeSummary.rev,
+      revCount: rangeSummary.revCount,
+      recharge: rangeSummary.recharge,
+      opCost: rangeSummary.opCost,
+      outflow: rangeSummary.outflow,
+      checkinQuota: rangeSummary.checkinQuota,
+      checkinTimes: rangeSummary.checkinTimes,
+    }
+  }, [
+    dateRange.preset,
+    rangeSummary,
+    monthSummary,
+    netProfit,
+    marginPct,
+    totalRevenue,
+    revenueStatsQ.data?.totalCount,
+    totalRecharge,
+    totalOpCost,
+    totalOutflow,
+    checkinStatsQ.data,
+  ])
 
   const trendData = useMemo(() => {
     const revMap = new Map<string, number>()
@@ -327,17 +504,20 @@ export function BusinessDashboardPage() {
       <PageHeader
         title="经营看板"
         actions={
-          canSync ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={syncMutation.isPending}
-              onClick={() => syncMutation.mutate()}
-            >
-              <RefreshCw className={cn("size-3.5", syncMutation.isPending && "animate-spin")} />
-              {syncMutation.isPending ? "同步中…" : "同步站点数据"}
-            </Button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <DateRangePicker value={dateRange} onChange={setDateRange} />
+            {canSync && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={syncMutation.isPending}
+                onClick={() => syncMutation.mutate()}
+              >
+                <RefreshCw className={cn("size-3.5", syncMutation.isPending && "animate-spin")} />
+                {syncMutation.isPending ? "同步中…" : "同步站点数据"}
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -356,17 +536,17 @@ export function BusinessDashboardPage() {
           <div className={cardClass}>
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
-                累计净利润
+                {activeKpi.profitLabel}
               </span>
-              <span className={pillClass}>净利率 {marginPct}%</span>
+              <span className={pillClass}>净利率 {activeKpi.margin}%</span>
             </div>
             <MoneyValue
-              value={netProfit}
-              tone={netProfit > 0 ? "positive" : netProfit < 0 ? "negative" : "default"}
-              prefix={netProfit > 0 ? "+" : netProfit < 0 ? "-" : ""}
+              value={activeKpi.profit}
+              tone={activeKpi.profit > 0 ? "positive" : activeKpi.profit < 0 ? "negative" : "default"}
+              prefix={activeKpi.profit > 0 ? "+" : activeKpi.profit < 0 ? "-" : ""}
             />
             <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
-              {(invSummary?.configuredCount ?? 0) > 0 ? (
+              {activeKpi.isAll && (invSummary?.configuredCount ?? 0) > 0 ? (
                 <>
                   实际毛利{" "}
                   <span className="num font-medium text-emerald-600 dark:text-emerald-400">
@@ -377,8 +557,9 @@ export function BusinessDashboardPage() {
                 </>
               ) : (
                 <>
-                  本月净现金流 {monthProfit >= 0 ? "+" : ""}
-                  {formatMoney(monthProfit)}
+                  {activeKpi.isAll ? "本月" : activeKpi.periodLabel}净现金流{" "}
+                  {(activeKpi.isAll ? monthProfit : activeKpi.profit) >= 0 ? "+" : ""}
+                  {formatMoney(activeKpi.isAll ? monthProfit : activeKpi.profit)}
                 </>
               )}
             </div>
@@ -387,40 +568,45 @@ export function BusinessDashboardPage() {
           <div className={cardClass}>
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
-                站点实收
+                {activeKpi.revenueLabel}
               </span>
-              <span className={pillClass}>本月 {formatMoney(monthRevenue)}</span>
+              <span className={pillClass}>
+                {activeKpi.isAll ? `本月 ${formatMoney(monthRevenue)}` : `${activeKpi.revCount} 笔`}
+              </span>
             </div>
-            <MoneyValue value={totalRevenue} />
+            <MoneyValue value={activeKpi.rev} />
             <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
-              {revenueStatsQ.data?.totalCount ?? 0} 笔已收款订单
+              {activeKpi.revCount} 笔已收款订单
             </div>
           </div>
 
           <div className={cardClass}>
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
-                现金总支出
+                {activeKpi.outflowLabel}
               </span>
-              <span className={pillClass}>本月 {formatMoney(monthRecharge + monthOpCost)}</span>
+              <span className={pillClass}>
+                {activeKpi.isAll ? `本月 ${formatMoney(monthRecharge + monthOpCost)}` : activeKpi.periodLabel}
+              </span>
             </div>
-            <MoneyValue value={totalOutflow} />
+            <MoneyValue value={activeKpi.outflow} />
             <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
-              上游 {formatMoney(totalRecharge)}
-              {remainingInventory > 0 ? ` (剩 ${formatMoney(remainingInventory)})` : ""} · 运维{" "}
-              {formatMoney(totalOpCost)}
+              上游 {formatMoney(activeKpi.recharge)}
+              {activeKpi.isAll && pendingRecharge > 0 ? ` + 待结 ${formatMoney(pendingRecharge)}` : ""}
+              {activeKpi.isAll && remainingInventory > 0 ? ` (剩 ${formatMoney(remainingInventory)})` : ""} · 运维{" "}
+              {formatMoney(activeKpi.opCost)}
             </div>
           </div>
 
           <div className={cardClass}>
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
-                签到营销补贴
+                {activeKpi.checkinLabel}
               </span>
-              <span className={pillClass}>{checkinStatsQ.data?.totalCheckins ?? 0} 人次</span>
+              <span className={pillClass}>{activeKpi.checkinTimes} 人次</span>
             </div>
             <div className="num mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-foreground">
-              {Number(checkinStatsQ.data?.totalQuota ?? 0).toFixed(2)}
+              {activeKpi.checkinQuota.toFixed(2)}
               <span className="ml-1 text-sm font-normal text-zinc-400">🥚</span>
             </div>
             <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
@@ -428,6 +614,35 @@ export function BusinessDashboardPage() {
             </div>
           </div>
         </section>
+      )}
+
+      {pendingRechargeCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-[12px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-amber-700 dark:text-amber-300">
+              待结供应商垫资：{formatMoney(pendingRecharge)}（{pendingRechargeCount} 笔）
+            </span>
+            <span className="text-muted-foreground">
+              扣除待结后净利 {formatMoney(netProfit - pendingRecharge)}
+            </span>
+            {pendingByPlatform.map((item) => (
+              <span
+                key={item.platform}
+                className="rounded-md border border-amber-500/30 bg-background px-2 py-0.5 text-[11px]"
+              >
+                {item.platform}：{formatMoney(item.amount)}（{item.count} 笔）
+              </span>
+            ))}
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("/relay/recharges?status=PENDING")}
+          >
+            去结算
+          </Button>
+        </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-12">
