@@ -40,6 +40,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { useAuth } from "@/lib/auth"
 import { permissionCodes } from "@/lib/constants"
@@ -59,6 +60,7 @@ export function NotesPage() {
   }, [searchParams])
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [pinned, setPinned] = useState("all")
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(12)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -93,13 +95,15 @@ export function NotesPage() {
   }, [searchParams, setSearchParams, canAdd])
 
   const notesQuery = useQuery({
-    queryKey: ["notes", page, size, debouncedKeyword, pinned],
+    queryKey: ["notes", page, size, debouncedKeyword, pinned, dateRange.from, dateRange.to],
     queryFn: () =>
       fetchNotes({
         current: page,
         size,
         keyword: debouncedKeyword || undefined,
         pinned: pinned === "all" ? undefined : pinned === "pinned",
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
       }),
     placeholderData: (previous) => previous,
   })
@@ -228,6 +232,13 @@ export function NotesPage() {
             <SelectItem value="normal">仅未置顶</SelectItem>
           </SelectContent>
         </Select>
+        <DateRangePicker
+          value={dateRange}
+          onChange={(next) => {
+            setDateRange(next)
+            setPage(1)
+          }}
+        />
         <div className="ml-auto text-[11px] text-muted-foreground">
           共 {notesQuery.data?.total ?? 0} 篇
         </div>

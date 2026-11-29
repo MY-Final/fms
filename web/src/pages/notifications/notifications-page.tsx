@@ -26,6 +26,7 @@ import {
 } from "@/api/notification"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { DatePicker, DateTimePicker } from "@/components/shared/date-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Field, FormGrid } from "@/components/shared/form"
 import { PageHeader } from "@/components/shared/page-header"
@@ -146,6 +147,7 @@ export function NotificationsPage() {
   const [inboxStatus, setInboxStatus] = useState<"all" | "unread">("all")
   const [inboxEventType, setInboxEventType] = useState<string>("ALL")
   const [inboxKeyword, setInboxKeyword] = useState("")
+  const [inboxRange, setInboxRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [inboxPage, setInboxPage] = useState(1)
   const [inboxSize, setInboxSize] = useState(15)
 
@@ -161,7 +163,7 @@ export function NotificationsPage() {
   })
 
   const inboxQuery = useQuery({
-    queryKey: ["inbox", inboxStatus, inboxEventType, inboxKeyword, inboxPage, inboxSize],
+    queryKey: ["inbox", inboxStatus, inboxEventType, inboxKeyword, inboxRange.from, inboxRange.to, inboxPage, inboxSize],
     queryFn: () =>
       fetchInbox({
         current: inboxPage,
@@ -169,6 +171,8 @@ export function NotificationsPage() {
         status: inboxStatus,
         keyword: inboxKeyword || undefined,
         eventType: inboxEventType === "ALL" ? undefined : inboxEventType,
+        fromDate: inboxRange.from || undefined,
+        toDate: inboxRange.to || undefined,
       }),
   })
 
@@ -382,6 +386,13 @@ export function NotificationsPage() {
                   }}
                   placeholder="搜索标题或内容…"
                   className="w-full sm:w-[240px]"
+                />
+                <DateRangePicker
+                  value={inboxRange}
+                  onChange={(next) => {
+                    setInboxRange(next)
+                    setInboxPage(1)
+                  }}
                 />
 
                 {canInboxEdit && unreadCount > 0 && (

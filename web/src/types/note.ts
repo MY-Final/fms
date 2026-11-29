@@ -12,4 +12,6 @@ export interface NoteQuery {
   size: number
   keyword?: string
   pinned?: boolean
+  fromDate?: string
+  toDate?: string
 }

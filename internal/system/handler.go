@@ -296,6 +296,9 @@ func (h *Handler) ListInbox(c *gin.Context) {
 		Keyword:   c.Query("keyword"),
 		EventType: c.Query("eventType"),
 	}
+	if query.FromDate, query.ToDate, ok = web.ParseDateRangeQuery(c); !ok {
+		return
+	}
 	result, err := h.inbox.Page(c.Request.Context(), page, query, cauth.SessionFrom(c))
 	if err != nil {
 		api.Fail(c, err)

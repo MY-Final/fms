@@ -26,6 +26,8 @@ export const fetchInbox = (params?: {
   status?: "all" | "unread"
   keyword?: string
   eventType?: string
+  fromDate?: string
+  toDate?: string
 }) => api.get<PageResult<InboxItemVO>>("/system/inbox", { params })
 
 export const fetchInboxUnreadCount = () =>

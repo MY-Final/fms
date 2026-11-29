@@ -33,6 +33,8 @@ type InboxQuery struct {
 	Status    string
 	Keyword   string
 	EventType string
+	FromDate  *api.Date
+	ToDate    *api.Date
 }
 
 type InboxService struct {
@@ -116,6 +118,12 @@ func (s *InboxService) Page(ctx context.Context, page api.PageQuery, query Inbox
 	if kw := strings.TrimSpace(query.Keyword); kw != "" {
 		like := "%" + kw + "%"
 		q = q.Where("(title LIKE ? OR content LIKE ?)", like, like)
+	}
+	if query.FromDate != nil {
+		q = q.Where("create_time >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("create_time < ?", query.ToDate.Time.AddDate(0, 0, 1))
 	}
 
 	var total int64

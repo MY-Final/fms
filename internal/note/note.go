@@ -27,8 +27,10 @@ type UpdateDTO struct {
 }
 
 type QueryDTO struct {
-	Keyword string `json:"keyword"`
-	Pinned  *bool  `json:"pinned"`
+	Keyword  string    `json:"keyword"`
+	Pinned   *bool     `json:"pinned"`
+	FromDate *api.Date `json:"fromDate"`
+	ToDate   *api.Date `json:"toDate"`
 }
 
 type VO struct {
@@ -57,6 +59,12 @@ func (s *Service) Page(ctx context.Context, page api.PageQuery, query QueryDTO,
 			value = 1
 		}
 		q = q.Where("pinned = ?", value)
+	}
+	if query.FromDate != nil {
+		q = q.Where("update_time >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("update_time < ?", query.ToDate.Time.AddDate(0, 0, 1))
 	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {

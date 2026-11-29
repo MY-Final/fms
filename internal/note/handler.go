@@ -43,6 +43,9 @@ func (h *Handler) Page(c *gin.Context) {
 	} else {
 		query.Pinned = value
 	}
+	if query.FromDate, query.ToDate, ok = web.ParseDateRangeQuery(c); !ok {
+		return
+	}
 	result, err := h.svc.Page(c.Request.Context(), page, query, cauth.SessionFrom(c))
 	if err != nil {
 		api.Fail(c, err)
