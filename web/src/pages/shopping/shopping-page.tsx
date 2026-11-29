@@ -39,6 +39,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { ShoppingItemDialog } from "@/pages/shopping/shopping-item-dialog"
 import { ShoppingStockInDialog } from "@/pages/shopping/shopping-stock-in-dialog"
@@ -68,6 +69,7 @@ export function ShoppingPage() {
   const [stockInItem, setStockInItem] = useState<ShoppingItemVO | null>(null)
   const [quickName, setQuickName] = useState("")
   const [quickQty, setQuickQty] = useState("1")
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
 
   const canAdd = hasPermission(permissionCodes.shoppingAdd)
   const canEdit = hasPermission(permissionCodes.shoppingEdit)
@@ -85,11 +87,13 @@ export function ShoppingPage() {
 
   const categoriesQuery = useQuery({ queryKey: ["asset-categories"], queryFn: fetchCategoryTree })
   const listQuery = useQuery({
-    queryKey: ["shopping", debouncedKeyword, categoryId],
+    queryKey: ["shopping", debouncedKeyword, categoryId, dateRange.from, dateRange.to],
     queryFn: () =>
       fetchShoppingItems({
         keyword: debouncedKeyword || undefined,
         categoryId: categoryId || undefined,
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
       }),
   })
   const suggestionsQuery = useQuery({
@@ -238,12 +242,14 @@ export function ShoppingPage() {
                   placeholder="搜索名称或备注…"
                   className="w-full sm:w-[260px]"
                 />
+                <DateRangePicker value={dateRange} onChange={setDateRange} />
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => {
                     setKeyword("")
                     setCategoryId("")
+                    setDateRange({ preset: "all", from: "", to: "" })
                   }}
                 >
                   清空

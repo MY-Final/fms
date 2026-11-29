@@ -36,9 +36,11 @@ type UpdateDTO struct {
 }
 
 type QueryDTO struct {
-	Status     string  `json:"status"`
-	Keyword    string  `json:"keyword"`
-	CategoryID *api.ID `json:"categoryId"`
+	Status     string    `json:"status"`
+	Keyword    string    `json:"keyword"`
+	CategoryID *api.ID   `json:"categoryId"`
+	FromDate   *api.Date `json:"fromDate"`
+	ToDate     *api.Date `json:"toDate"`
 }
 
 type StatusDTO struct {
@@ -104,6 +106,12 @@ func (s *Service) List(ctx context.Context, query QueryDTO) ([]ItemVO, error) {
 	}
 	if query.CategoryID != nil && *query.CategoryID > 0 {
 		q = q.Where("category_id = ?", int64(*query.CategoryID))
+	}
+	if query.FromDate != nil {
+		q = q.Where("create_time >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("create_time < ?", query.ToDate.Time.AddDate(0, 0, 1))
 	}
 	q = q.Order("CASE WHEN status = 'TODO' THEN 0 ELSE 1 END").Order("create_time DESC").Limit(500)
 	var rows []model.ShoppingItem

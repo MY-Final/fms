@@ -35,6 +35,8 @@ export interface ShoppingItemQuery {
   status?: ShoppingStatus
   keyword?: string
   categoryId?: string
+  fromDate?: string
+  toDate?: string
 }
 
 export interface ShoppingItemPayload {
