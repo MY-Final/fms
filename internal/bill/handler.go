@@ -47,6 +47,10 @@ func (h *Handler) List(c *gin.Context) {
 	) {
 		return
 	}
+	var ok bool
+	if query.FromDate, query.ToDate, ok = web.ParseDateRangeQuery(c); !ok {
+		return
+	}
 	vo, err := h.svc.List(c.Request.Context(), query)
 	if err != nil {
 		api.Fail(c, err)
@@ -193,6 +197,10 @@ func (h *Handler) Payments(c *gin.Context) {
 		}
 		id := api.ID(value)
 		query.BillID = &id
+	}
+	var ok bool
+	if query.FromDate, query.ToDate, ok = web.ParseDateRangeQuery(c); !ok {
+		return
 	}
 	vo, err := h.svc.History(c.Request.Context(), query)
 	if err != nil {

@@ -7,7 +7,7 @@ import type {
   BillStatus,
 } from '@/types/bill'
 
-export const fetchBills = (query?: { status?: BillStatus; keyword?: string }) =>
+export const fetchBills = (query?: { status?: BillStatus; keyword?: string; fromDate?: string; toDate?: string }) =>
   api.get<BillItemVO[]>('/bill/items', { params: query })
 
 export const createBill = (payload: BillItemPayload) =>
@@ -24,5 +24,5 @@ export const payBill = (id: string, payload: BillPayPayload) =>
 
 export const deleteBill = (id: string) => api.delete<void>(`/bill/items/${id}`)
 
-export const fetchBillPayments = (query?: { billId?: string; keyword?: string }) =>
+export const fetchBillPayments = (query?: { billId?: string; keyword?: string; fromDate?: string; toDate?: string }) =>
   api.get<BillPaymentVO[]>('/bill/payments', { params: query })

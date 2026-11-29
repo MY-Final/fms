@@ -39,8 +39,10 @@ type UpdateDTO struct {
 }
 
 type QueryDTO struct {
-	Status  string `json:"status"`
-	Keyword string `json:"keyword"`
+	Status   string    `json:"status"`
+	Keyword  string    `json:"keyword"`
+	FromDate *api.Date `json:"fromDate"`
+	ToDate   *api.Date `json:"toDate"`
 }
 
 type StatusDTO struct {
@@ -55,8 +57,10 @@ type PayDTO struct {
 }
 
 type PaymentQueryDTO struct {
-	BillID  *api.ID `json:"billId"`
-	Keyword string  `json:"keyword"`
+	BillID   *api.ID   `json:"billId"`
+	Keyword  string    `json:"keyword"`
+	FromDate *api.Date `json:"fromDate"`
+	ToDate   *api.Date `json:"toDate"`
 }
 
 type ItemVO struct {
@@ -105,6 +109,12 @@ func (s *Service) List(ctx context.Context, query QueryDTO) ([]ItemVO, error) {
 	if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
 		like := "%" + keyword + "%"
 		q = q.Where("(name LIKE ? OR remark LIKE ?)", like, like)
+	}
+	if query.FromDate != nil {
+		q = q.Where("next_due_date >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("next_due_date <= ?", query.ToDate.Time)
 	}
 	var rows []model.BillItem
 	if err := q.Order("CASE WHEN status = 'ACTIVE' THEN 0 WHEN status = 'PAUSED' THEN 1 ELSE 2 END").
@@ -259,6 +269,12 @@ func (s *Service) History(ctx context.Context, query PaymentQueryDTO) ([]Payment
 	if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
 		like := "%" + keyword + "%"
 		q = q.Where("(bill_name LIKE ? OR remark LIKE ?)", like, like)
+	}
+	if query.FromDate != nil {
+		q = q.Where("paid_date >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("paid_date <= ?", query.ToDate.Time)
 	}
 	var rows []model.BillPayment
 	if err := q.Order("paid_date DESC").Order("create_time DESC").Order("id DESC").Limit(200).

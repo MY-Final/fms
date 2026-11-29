@@ -52,6 +52,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { BillFormDialog } from "@/pages/bills/bill-form-dialog"
 import { BillPayDialog } from "@/pages/bills/bill-pay-dialog"
@@ -83,6 +84,7 @@ export function BillsPage() {
   }, [searchParams])
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [status, setStatus] = useState("")
+  const [itemRange, setItemRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<BillItemVO | null>(null)
   const [payOpen, setPayOpen] = useState(false)
@@ -91,6 +93,7 @@ export function BillsPage() {
   const [paymentKeyword, setPaymentKeyword] = useState("")
   const debouncedPaymentKeyword = useDebouncedValue(paymentKeyword, 350)
   const [paymentBill, setPaymentBill] = useState("")
+  const [paymentRange, setPaymentRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
 
   const canAdd = hasPermission(permissionCodes.billAdd)
   const canEdit = hasPermission(permissionCodes.billEdit)
@@ -106,20 +109,24 @@ export function BillsPage() {
   }, [searchParams, setSearchParams, canAdd])
 
   const billsQuery = useQuery({
-    queryKey: ["bills", debouncedKeyword, status],
+    queryKey: ["bills", debouncedKeyword, status, itemRange.from, itemRange.to],
     queryFn: () =>
       fetchBills({
         keyword: debouncedKeyword || undefined,
         status: status ? (status as never) : undefined,
+        fromDate: itemRange.from || undefined,
+        toDate: itemRange.to || undefined,
       }),
     placeholderData: (previous) => previous,
   })
   const paymentsQuery = useQuery({
-    queryKey: ["bill-payments", debouncedPaymentKeyword, paymentBill],
+    queryKey: ["bill-payments", debouncedPaymentKeyword, paymentBill, paymentRange.from, paymentRange.to],
     queryFn: () =>
       fetchBillPayments({
         keyword: debouncedPaymentKeyword || undefined,
         billId: paymentBill || undefined,
+        fromDate: paymentRange.from || undefined,
+        toDate: paymentRange.to || undefined,
       }),
     enabled: tab === "payments",
   })
@@ -244,12 +251,14 @@ export function BillsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                <DateRangePicker value={itemRange} onChange={setItemRange} />
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => {
                     setKeyword("")
                     setStatus("")
+                    setItemRange({ preset: "all", from: "", to: "" })
                   }}
                 >
                   <SearchX /> 清空
@@ -279,6 +288,7 @@ export function BillsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                <DateRangePicker value={paymentRange} onChange={setPaymentRange} />
               </div>
             )}
           </div>
