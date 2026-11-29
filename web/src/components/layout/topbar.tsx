@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  Bell,
   Building2,
   Check,
   ChevronDown,
@@ -17,6 +18,8 @@ import {
 import { useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
+import { fetchInbox, fetchInboxUnreadCount, markInboxRead } from "@/api/notification"
+import { resolveNotificationTarget } from "@/pages/notifications/notifications-page"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -30,11 +33,12 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { CommandPalette } from "@/components/layout/command-palette"
 import { SidebarContent } from "@/components/layout/sidebar"
 import { myTenants } from "@/api/auth"
-import { navGroups } from "@/lib/constants"
+import { navGroups, permissionCodes } from "@/lib/constants"
 import { useAuth } from "@/lib/auth"
-import { initialsOf } from "@/lib/format"
+import { formatDateTime, initialsOf } from "@/lib/format"
 import { useTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
+import type { InboxItemVO } from "@/types/notification"
 
 function currentRoute(pathname: string) {
   for (const group of navGroups) {
@@ -57,6 +61,39 @@ export function Topbar() {
   const route = currentRoute(location.pathname)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [inboxMenuOpen, setInboxMenuOpen] = useState(false)
+
+  const canInbox = Boolean(user?.tenantId) && hasPermission(permissionCodes.inboxQuery)
+  const canInboxEdit = Boolean(user?.tenantId) && hasPermission(permissionCodes.inboxEdit)
+
+  const unreadQuery = useQuery({
+    queryKey: ["inbox-unread"],
+    queryFn: fetchInboxUnreadCount,
+    enabled: canInbox,
+    refetchInterval: 30_000,
+  })
+
+  const recentInboxQuery = useQuery({
+    queryKey: ["inbox", "topbar-recent"],
+    queryFn: () => fetchInbox({ current: 1, size: 5, status: "all" }),
+    enabled: canInbox && inboxMenuOpen,
+  })
+
+  const handleSelectInbox = async (item: InboxItemVO) => {
+    if (!item.read && canInboxEdit) {
+      try {
+        await markInboxRead(item.id)
+        void queryClient.invalidateQueries({ queryKey: ["inbox"] })
+        void queryClient.invalidateQueries({ queryKey: ["inbox-unread"] })
+      } catch {
+        // http 已提示
+      }
+    }
+    const target = resolveNotificationTarget(item)
+    navigate(target ?? "/notifications")
+  }
+
+  const unreadCount = unreadQuery.data?.count ?? 0
 
   const tenantsQuery = useQuery({
     queryKey: ["my-tenants"],
@@ -122,6 +159,72 @@ export function Topbar() {
         >
           <RefreshCw className={cn("size-4", isFetching > 0 && "animate-spin")} />
         </Button>
+
+        {canInbox && (
+          <DropdownMenu open={inboxMenuOpen} onOpenChange={setInboxMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="relative" aria-label="站内通知">
+                <Bell className="size-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-[320px]">
+              <DropdownMenuLabel className="flex items-center justify-between">
+                <span>通知中心</span>
+                {unreadCount > 0 && (
+                  <span className="text-[11px] font-normal text-muted-foreground">
+                    未读 {unreadCount} 条
+                  </span>
+                )}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {recentInboxQuery.isLoading ? (
+                <div className="px-3 py-4 text-center text-[12px] text-muted-foreground">加载中…</div>
+              ) : (recentInboxQuery.data?.records.length ?? 0) === 0 ? (
+                <div className="px-3 py-4 text-center text-[12px] text-muted-foreground">暂无通知</div>
+              ) : (
+                recentInboxQuery.data?.records.map((item) => (
+                  <DropdownMenuItem
+                    key={item.id}
+                    className="flex cursor-pointer flex-col items-start gap-1 py-2"
+                    onSelect={() => void handleSelectInbox(item)}
+                  >
+                    <div className="flex w-full items-center gap-2">
+                      <span
+                        className={cn(
+                          "size-1.5 shrink-0 rounded-full",
+                          item.read ? "bg-transparent" : "bg-primary",
+                        )}
+                      />
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate text-[12px]",
+                          item.read ? "font-normal text-muted-foreground" : "font-medium text-foreground",
+                        )}
+                      >
+                        {item.title}
+                      </span>
+                    </div>
+                    <span className="pl-3.5 text-[10px] text-muted-foreground">
+                      {formatDateTime(item.createTime)}
+                    </span>
+                  </DropdownMenuItem>
+                ))
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="justify-center text-[12px] font-medium text-primary"
+                onSelect={() => navigate("/notifications")}
+              >
+                查看全部通知
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

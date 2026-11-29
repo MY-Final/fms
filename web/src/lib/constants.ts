@@ -1,4 +1,5 @@
 import {
+  Bell,
   Box,
   CalendarDays,
   CheckSquare,
@@ -66,6 +67,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "购物清单", to: "/shopping", icon: ShoppingCart, permission: "shopping:item:query" },
       { label: "周期账单", to: "/bills", icon: Wallet, permission: "bill:item:query" },
+      { label: "通知与提醒", to: "/notifications", icon: Bell, permission: "system:inbox:query" },
     ],
   },
   {
@@ -405,6 +407,13 @@ export const permissionCodes = {
   logLogin: "system:log:login:query",
   mailConfig: "system:mail:config",
   notifyConfig: "system:notify:config",
+  inboxQuery: "system:inbox:query",
+  inboxEdit: "system:inbox:edit",
+  reminderQuery: "system:reminder:query",
+  reminderAdd: "system:reminder:add",
+  reminderEdit: "system:reminder:edit",
+  reminderDelete: "system:reminder:delete",
+  reminderTenant: "system:reminder:tenant",
   syncConfig: "system:sync:config",
   relaySync: "relay:sync:run",
 } as const

@@ -20,6 +20,7 @@ import { CalendarPage } from "@/pages/calendar/calendar-page"
 import { TasksPage } from "@/pages/calendar/tasks-page"
 import { ShoppingPage } from "@/pages/shopping/shopping-page"
 import { BillsPage } from "@/pages/bills/bills-page"
+import { NotificationsPage } from "@/pages/notifications/notifications-page"
 import { BodyMetricsPage } from "@/pages/medical/body-metrics-page"
 import { MedicalMembersPage } from "@/pages/medical/medical-members-page"
 import { MedicalVisitsPage } from "@/pages/medical/medical-visits-page"
@@ -130,6 +131,7 @@ export default function App() {
                 <Route path="tasks" element={<TasksPage />} />
                 <Route path="shopping" element={<ShoppingPage />} />
                 <Route path="bills" element={<BillsPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="medical/visits" element={<MedicalVisitsPage />} />
                 <Route path="medical/body" element={<BodyMetricsPage />} />
                 <Route path="medical/members" element={<MedicalMembersPage />} />
