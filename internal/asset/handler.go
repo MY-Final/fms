@@ -597,6 +597,10 @@ func parseAssetQuery(c *gin.Context) (AssetItemQueryDTO, bool) {
 		id := api.ID(value)
 		query.LocationID = &id
 	}
+	var ok bool
+	if query.FromDate, query.ToDate, ok = web.ParseDateRangeQuery(c); !ok {
+		return query, false
+	}
 	return query, true
 }
 

@@ -45,6 +45,12 @@ func (s *ItemService) Page(ctx context.Context, page api.PageQuery, query AssetI
 	if validStatus(query.Status) {
 		q = q.Where("status = ?", query.Status)
 	}
+	if query.FromDate != nil {
+		q = q.Where("purchase_date >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("purchase_date <= ?", query.ToDate.Time)
+	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		return api.PageResult[AssetItemVO]{}, err

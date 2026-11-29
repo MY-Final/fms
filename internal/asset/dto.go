@@ -56,13 +56,15 @@ type AssetItemUpdateDTO struct {
 }
 
 type AssetItemQueryDTO struct {
-	Keyword    string  `json:"keyword"`
-	CategoryID *api.ID `json:"categoryId"`
-	LocationID *api.ID `json:"locationId"`
-	Kind       string  `json:"kind"`
-	Status     string  `json:"status"`
-	SortBy     string  `json:"sortBy"`
-	SortOrder  string  `json:"sortOrder"`
+	Keyword    string    `json:"keyword"`
+	CategoryID *api.ID   `json:"categoryId"`
+	LocationID *api.ID   `json:"locationId"`
+	Kind       string    `json:"kind"`
+	Status     string    `json:"status"`
+	FromDate   *api.Date `json:"fromDate"`
+	ToDate     *api.Date `json:"toDate"`
+	SortBy     string    `json:"sortBy"`
+	SortOrder  string    `json:"sortOrder"`
 }
 
 type AssetStatusUpdateDTO struct {

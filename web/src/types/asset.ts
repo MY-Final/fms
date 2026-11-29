@@ -117,6 +117,8 @@ export interface AssetQuery {
   locationId?: string
   kind?: string
   status?: string
+  fromDate?: string
+  toDate?: string
   sortBy?: string
   sortOrder?: 'asc' | 'desc'
 }

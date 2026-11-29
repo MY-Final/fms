@@ -52,6 +52,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { useAuth } from "@/lib/auth"
@@ -83,6 +84,7 @@ export function AssetsPage() {
   const [locationId, setLocationId] = useState(() => searchParams.get("location") ?? "")
   const [kind, setKind] = useState(() => searchParams.get("kind") ?? "")
   const [status, setStatus] = useState(() => searchParams.get("status") ?? "")
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [sort, setSort] = useState(() => searchParams.get("sort") ?? "createTime:desc")
   const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get("page")) || 1))
   const [size, setSize] = useState(PAGE_SIZE)
@@ -133,7 +135,7 @@ export function AssetsPage() {
 
   const [sortBy, sortOrder] = sort.split(":")
   const assetsQuery = useQuery({
-    queryKey: ["assets", page, size, debouncedKeyword, categoryId, locationId, kind, status, sort],
+    queryKey: ["assets", page, size, debouncedKeyword, categoryId, locationId, kind, status, dateRange.from, dateRange.to, sort],
     queryFn: () =>
       fetchAssetPage({
         current: page,
@@ -143,6 +145,8 @@ export function AssetsPage() {
         locationId: locationId || undefined,
         kind: kind || undefined,
         status: status || undefined,
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
         sortBy,
         sortOrder: sortOrder as "asc" | "desc",
       }),
@@ -156,7 +160,7 @@ export function AssetsPage() {
   const stats = statsQuery.data
   const pageData = assetsQuery.data
   const records = pageData?.records ?? []
-  const activeFilterCount = [keyword, categoryId, locationId, kind, status].filter(Boolean).length
+  const activeFilterCount = [keyword, categoryId, locationId, kind, status, dateRange.from || dateRange.to].filter(Boolean).length
 
   useEffect(() => {
     const detailId = searchParams.get("detail")
@@ -177,6 +181,7 @@ export function AssetsPage() {
     setLocationId("")
     setKind("")
     setStatus("")
+    setDateRange({ preset: "all", from: "", to: "" })
     setSort("createTime:desc")
     setPage(1)
   }
@@ -402,6 +407,13 @@ export function AssetsPage() {
                 ))}
               </SelectContent>
             </Select>
+            <DateRangePicker
+              value={dateRange}
+              onChange={(next) => {
+                setDateRange(next)
+                setPage(1)
+              }}
+            />
             {activeFilterCount > 0 && (
               <Button variant="ghost" size="sm" onClick={resetFilters}>
                 <SearchX />

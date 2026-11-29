@@ -38,6 +38,12 @@ func (s *ItemService) Export(ctx context.Context, query AssetItemQueryDTO, sessi
 	if st := strings.ToUpper(strings.TrimSpace(query.Status)); st != "" {
 		q = q.Where("status = ?", st)
 	}
+	if query.FromDate != nil {
+		q = q.Where("purchase_date >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("purchase_date <= ?", query.ToDate.Time)
+	}
 
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
