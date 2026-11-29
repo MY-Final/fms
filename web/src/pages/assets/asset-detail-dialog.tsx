@@ -243,8 +243,8 @@ export function AssetDetailDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 sm:max-w-4xl">
-          <DialogHeader className="border-b border-border px-6 py-5">
+        <DialogContent className="flex h-[min(36rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 sm:max-w-4xl">
+          <DialogHeader className="shrink-0 border-b border-border px-6 py-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -295,7 +295,7 @@ export function AssetDetailDialog({
             </div>
           </DialogHeader>
 
-          <div className="px-6 pb-6">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
             <Tabs defaultValue="detail">
               <TabsList className="mt-1">
                 <TabsTrigger value="detail">资产详情</TabsTrigger>
