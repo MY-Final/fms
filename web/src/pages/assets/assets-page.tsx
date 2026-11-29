@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Box,
+  Download,
   FolderTree,
   MoreHorizontal,
   PackageOpen,
@@ -9,6 +10,7 @@ import {
   Plus,
   SearchX,
   Trash2,
+  Upload,
   Eye,
 } from "lucide-react"
 import { useNavigate, useSearchParams } from "react-router-dom"
@@ -16,7 +18,9 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { deleteAsset, fetchAssetPage, fetchAssetStats, fetchCategoryTree, fetchLocationTree } from "@/api/asset"
 import { AssetDetailDialog } from "@/pages/assets/asset-detail-dialog"
 import { AssetFormDialog } from "@/pages/assets/asset-form-dialog"
+import { AssetImportDialog } from "@/pages/assets/asset-import-dialog"
 import { TaxonomyDialog } from "@/pages/assets/taxonomy-dialog"
+import { downloadFile } from "@/lib/download"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -88,6 +92,8 @@ export function AssetsPage() {
   const [detailAsset, setDetailAsset] = useState<AssetItemVO | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [taxonomyOpen, setTaxonomyOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   const canAdd = hasPermission(permissionCodes.assetAdd)
   const canEdit = hasPermission(permissionCodes.assetEdit)
@@ -215,6 +221,28 @@ export function AssetsPage() {
     setDetailOpen(true)
   }
 
+  const handleExport = async (format: "xlsx" | "csv") => {
+    setExporting(true)
+    try {
+      await downloadFile("/asset/items/export", {
+        params: {
+          format,
+          keyword: debouncedKeyword || undefined,
+          categoryId: categoryId || undefined,
+          locationId: locationId || undefined,
+          kind: kind || undefined,
+          status: status || undefined,
+        },
+        fallbackFilename: `assets.${format}`,
+      })
+      toast.success(`已导出资产台账（${format.toUpperCase()}）`)
+    } catch {
+      // downloadFile 已提示
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="grid gap-5">
       <PageHeader
@@ -225,6 +253,28 @@ export function AssetsPage() {
               <Button variant="outline" size="sm" onClick={() => setTaxonomyOpen(true)}>
                 <FolderTree />
                 分类与位置
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={exporting}>
+                  <Download />
+                  {exporting ? "导出中…" : "导出"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void handleExport("xlsx")}>
+                  导出为 Excel (.xlsx)
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void handleExport("csv")}>
+                  导出为 CSV (.csv)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {canAdd && (
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                <Upload />
+                导入
               </Button>
             )}
             {canAdd && (
@@ -586,6 +636,7 @@ export function AssetsPage() {
         onChanged={refreshAll}
       />
       <TaxonomyDialog open={taxonomyOpen} onOpenChange={setTaxonomyOpen} onChanged={refreshAll} />
+      <AssetImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={refreshAll} />
     </div>
   )
 }

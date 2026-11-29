@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   BellRing,
   Building2,
+  Database,
   KeyRound,
   Link2,
   Mail,
@@ -20,6 +21,7 @@ import { changePassword } from "@/api/auth"
 import { fetchMailConfig, sendTestMail, updateMailConfig } from "@/api/mail"
 import { fetchSyncConfig, testSyncConfig, updateSyncConfig } from "@/api/relay"
 import { NotificationSettings } from "@/pages/settings/notification-settings"
+import { DataManagementCard } from "@/pages/settings/data-management-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -76,6 +78,9 @@ export function SettingsPage() {
               <RefreshCw className="size-3.5" /> 数据同步
             </TabsTrigger>
           )}
+          <TabsTrigger value="data">
+            <Database className="size-3.5" /> 数据管理
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="account">
@@ -190,6 +195,10 @@ export function SettingsPage() {
             <SyncConfigCard />
           </TabsContent>
         )}
+
+        <TabsContent value="data">
+          <DataManagementCard />
+        </TabsContent>
       </Tabs>
     </div>
   )

@@ -419,6 +419,7 @@ export const permissionCodes = {
   recycleQuery: "system:recycle:query",
   recycleRestore: "system:recycle:restore",
   recycleDelete: "system:recycle:delete",
+  backupExport: "system:backup:export",
   syncConfig: "system:sync:config",
   relaySync: "relay:sync:run",
 } as const
