@@ -23,14 +23,15 @@ type Handler struct {
 	syncCfg   *SyncConfigService
 	inbox     *InboxService
 	reminders *ReminderService
+	recycle   *RecycleService
 }
 
 func NewHandler(db *gorm.DB, mailSvc *MailConfigService, notifyConfig *NotificationConfigService,
 	notifier *NotificationService, audit *AuditService, syncCfg *SyncConfigService,
-	inbox *InboxService, reminders *ReminderService) *Handler {
+	inbox *InboxService, reminders *ReminderService, recycle *RecycleService) *Handler {
 	return &Handler{
 		db: db, mail: mailSvc, notify: notifyConfig, notifier: notifier,
-		audit: audit, syncCfg: syncCfg, inbox: inbox, reminders: reminders,
+		audit: audit, syncCfg: syncCfg, inbox: inbox, reminders: reminders, recycle: recycle,
 	}
 }
 
@@ -73,6 +74,17 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 		remGroup.PUT("/:id", remEdit, h.UpdateReminder)
 		remGroup.PUT("/:id/toggle", remEdit, h.ToggleReminder)
 		remGroup.DELETE("/:id", remDelete, h.DeleteReminder)
+	}
+
+	if h.recycle != nil {
+		recQuery := cauth.RequirePermission(h.db, "system:recycle:query")
+		recRestore := cauth.RequirePermission(h.db, "system:recycle:restore")
+		recDelete := cauth.RequirePermission(h.db, "system:recycle:delete")
+		recGroup := v1.Group("/system/recycle")
+		recGroup.GET("", recQuery, h.ListRecycle)
+		recGroup.GET("/modules", recQuery, h.ListRecycleModules)
+		recGroup.POST("/restore", recRestore, h.RestoreRecycle)
+		recGroup.DELETE("", recDelete, h.PurgeRecycle)
 	}
 
 	logs := v1.Group("/system/logs")
@@ -410,6 +422,65 @@ func (h *Handler) DeleteReminder(c *gin.Context) {
 		return
 	}
 	api.OK(c, nil)
+}
+
+func (h *Handler) ListRecycle(c *gin.Context) {
+	page, ok := api.ParsePage(c)
+	if !ok {
+		return
+	}
+	query := RecycleQuery{
+		Module:  c.Query("module"),
+		Keyword: c.Query("keyword"),
+	}
+	var valid bool
+	if query.FromDate, valid = parseDateQuery(c, "fromDate"); !valid {
+		return
+	}
+	if query.ToDate, valid = parseDateQuery(c, "toDate"); !valid {
+		return
+	}
+	result, err := h.recycle.Page(c.Request.Context(), page, query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
+}
+
+func (h *Handler) ListRecycleModules(c *gin.Context) {
+	result, err := h.recycle.Modules(c.Request.Context(), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
+}
+
+func (h *Handler) RestoreRecycle(c *gin.Context) {
+	var dto RecycleBatchDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	count, err := h.recycle.Restore(c.Request.Context(), dto.Items, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, map[string]int64{"restoredCount": count})
+}
+
+func (h *Handler) PurgeRecycle(c *gin.Context) {
+	var dto RecycleBatchDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	count, err := h.recycle.Purge(c.Request.Context(), dto.Items, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, map[string]int64{"deletedCount": count})
 }
 
 func (h *Handler) Operations(c *gin.Context) {

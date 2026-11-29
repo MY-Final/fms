@@ -88,6 +88,7 @@ func main() {
 	inboxSvc := system.NewInboxService(gdb)
 	notificationSvc := system.NewNotificationService(gdb, rdb, notifyConfigSvc, mailSvc, gotifyClient, inboxSvc)
 	reminderSvc := system.NewReminderService(gdb, rdb, inboxSvc, notificationSvc)
+	recycleSvc := system.NewRecycleService(gdb)
 	auditSvc := system.NewAuditService(gdb)
 	syncConfigSvc := system.NewSyncConfigService(gdb, cfg.EncryptionKey)
 
@@ -127,7 +128,7 @@ func main() {
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
 	medicalHandler := medical.NewHandler(gdb, medical.NewMemberService(gdb), medical.NewVisitService(gdb), medical.NewExpenseService(gdb), medical.NewBodyService(gdb))
 
-	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc, syncConfigSvc, inboxSvc, reminderSvc)
+	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc, syncConfigSvc, inboxSvc, reminderSvc, recycleSvc)
 
 	router := newRouter(cfg, gdb, store)
 	v1 := router.Group("/api/v1")

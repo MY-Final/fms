@@ -32,6 +32,7 @@ import { BusinessDashboardPage } from "@/pages/relay/dashboard-page"
 import { MembersPage } from "@/pages/members/members-page"
 import { DictionariesPage } from "@/pages/dict/dict-page"
 import { LogsPage } from "@/pages/logs/logs-page"
+import { RecyclePage } from "@/pages/recycle/recycle-page"
 import { SettingsPage } from "@/pages/settings/settings-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 
@@ -143,6 +144,7 @@ export default function App() {
                 <Route path="members" element={<MembersPage />} />
                 <Route path="dictionaries" element={<DictionariesPage />} />
                 <Route path="logs" element={<LogsPage />} />
+                <Route path="recycle" element={<RecyclePage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

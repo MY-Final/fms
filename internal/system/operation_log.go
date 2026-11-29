@@ -177,6 +177,8 @@ func moduleName(path string) string {
 		return "通知中心"
 	case strings.HasPrefix(path, "/api/v1/system/reminders"):
 		return "自定义提醒"
+	case strings.HasPrefix(path, "/api/v1/system/recycle"):
+		return "回收站"
 	case strings.HasPrefix(path, "/api/v1/tenant/members"):
 		return "成员管理"
 	case strings.HasPrefix(path, "/api/v1/tenant/roles"), strings.HasPrefix(path, "/api/v1/tenant/permissions"):
@@ -190,6 +192,10 @@ func moduleName(path string) string {
 
 func actionName(method, path string) string {
 	switch {
+	case strings.HasPrefix(path, "/api/v1/system/recycle") && strings.Contains(path, "/restore"):
+		return "恢复"
+	case strings.HasPrefix(path, "/api/v1/system/recycle") && method == http.MethodDelete:
+		return "彻底删除"
 	case strings.Contains(path, "/renew"):
 		return "续费"
 	case strings.Contains(path, "/status"):

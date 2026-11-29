@@ -170,6 +170,9 @@ var (
 	NotifyChannelInvalid       = ErrorCode{5014, "不支持的通知渠道"}
 	InboxNotFound              = ErrorCode{5015, "通知不存在"}
 	ReminderNotFound           = ErrorCode{5016, "自定义提醒不存在"}
+	RecycleModuleInvalid       = ErrorCode{5017, "不支持的回收站模块"}
+	RecycleItemNotFound        = ErrorCode{5018, "记录不存在或已恢复"}
+	RecycleConflict            = ErrorCode{5019, "恢复失败：同名或同编码的记录已存在，请先处理冲突"}
 )
 
 // BizError 是唯一允许业务代码抛出的错误类型。

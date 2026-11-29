@@ -21,6 +21,7 @@ import {
   ShoppingCart,
   Stethoscope,
   Tags,
+  Trash2,
   Wallet,
   type LucideIcon,
 } from "lucide-react"
@@ -94,6 +95,7 @@ export const navGroups: NavGroup[] = [
       { label: "成员与角色", to: "/members", icon: ShieldUser, permission: "system:member:query" },
       { label: "字典管理", to: "/dictionaries", icon: Tags, permission: "system:dict:query" },
       { label: "操作日志", to: "/logs", icon: FileClock, permission: "system:log:operation:view" },
+      { label: "回收站", to: "/recycle", icon: Trash2, permission: "system:recycle:query" },
       { label: "系统设置", to: "/settings", icon: Settings },
     ],
   },
@@ -414,6 +416,9 @@ export const permissionCodes = {
   reminderEdit: "system:reminder:edit",
   reminderDelete: "system:reminder:delete",
   reminderTenant: "system:reminder:tenant",
+  recycleQuery: "system:recycle:query",
+  recycleRestore: "system:recycle:restore",
+  recycleDelete: "system:recycle:delete",
   syncConfig: "system:sync:config",
   relaySync: "relay:sync:run",
 } as const
