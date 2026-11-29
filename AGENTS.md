@@ -46,6 +46,6 @@
 
 ## 3. 提交前验证
 
-- 后端：`go vet ./...` 与 `go test ./...` 必须通过。
-- 前端：`cd web && pnpm lint && pnpm build` 必须通过。
+- 数据库迁移：`migrations/V{N}__*.sql` 需在本地通过 `go run ./cmd/api migrate` 实际执行验证；UI 交互与样式需在本地浏览器确认。
+- 代码编译、静态检查与单元测试（`go vet ./...`、`go test ./...`、`cd web && pnpm lint && pnpm build`）可由 Gitea Actions CI Runner 在推送后自动执行；若有报错再针对性修复。本地亦可视需要提前运行。
 - 未经用户明确允许，不修改用户工作区中已有的未提交文件。
