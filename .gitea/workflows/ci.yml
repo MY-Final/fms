@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  GOPROXY: https://goproxy.cn,direct
+  GOSUMDB: sum.golang.google.cn
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+
+jobs:
+  backend:
+    name: Backend (vet + test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          git init -q .
+          git remote add origin "http://x-access-token:${GITEA_TOKEN}@server:3000/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth=1 origin "${GITHUB_REF}"
+          git checkout -q FETCH_HEAD
+          git remote set-url origin "http://server:3000/${GITHUB_REPOSITORY}.git"
+
+      - name: Install Go 1.26
+        run: |
+          curl -fsSL https://mirrors.aliyun.com/golang/go1.26.0.linux-amd64.tar.gz -o /tmp/go.tgz
+          rm -rf /usr/local/go
+          tar -C /usr/local -xzf /tmp/go.tgz
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+
+      - name: Go version
+        run: go version
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Build
+        run: go build ./...
+
+      - name: Test
+        run: go test ./... -count=1
+
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          git init -q .
+          git remote add origin "http://x-access-token:${GITEA_TOKEN}@server:3000/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth=1 origin "${GITHUB_REF}"
+          git checkout -q FETCH_HEAD
+          git remote set-url origin "http://server:3000/${GITHUB_REPOSITORY}.git"
+
+      - name: Install pnpm
+        run: |
+          npm install -g pnpm@11.21.0
+          pnpm -v
+
+      - name: Install dependencies
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        working-directory: web
+        run: pnpm lint
+
+      - name: Build
+        working-directory: web
+        run: pnpm build
