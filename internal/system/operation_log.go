@@ -173,6 +173,10 @@ func moduleName(path string) string {
 		return "邮件配置"
 	case strings.HasPrefix(path, "/api/v1/system/notifications"):
 		return "通知提醒"
+	case strings.HasPrefix(path, "/api/v1/system/inbox"):
+		return "通知中心"
+	case strings.HasPrefix(path, "/api/v1/system/reminders"):
+		return "自定义提醒"
 	case strings.HasPrefix(path, "/api/v1/tenant/members"):
 		return "成员管理"
 	case strings.HasPrefix(path, "/api/v1/tenant/roles"), strings.HasPrefix(path, "/api/v1/tenant/permissions"):

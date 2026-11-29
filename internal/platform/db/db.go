@@ -60,6 +60,8 @@ var SoftDeleteTables = map[string]bool{
 	"sys_mail_config":         true,
 	"sys_notification_config": true,
 	"sys_notification_rule":   true,
+	"sys_inbox_notification":  true,
+	"sys_custom_reminder":     true,
 	"medical_member":          true,
 	"medical_visit":           true,
 	"medical_expense":         true,

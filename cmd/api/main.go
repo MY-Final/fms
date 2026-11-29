@@ -85,7 +85,9 @@ func main() {
 	mailConfigSvc := system.NewMailConfigService(gdb, mailSvc)
 	notifyConfigSvc := system.NewNotificationConfigService(gdb, mailSvc)
 	gotifyClient := system.NewGotifyClient()
-	notificationSvc := system.NewNotificationService(gdb, rdb, notifyConfigSvc, mailSvc, gotifyClient)
+	inboxSvc := system.NewInboxService(gdb)
+	notificationSvc := system.NewNotificationService(gdb, rdb, notifyConfigSvc, mailSvc, gotifyClient, inboxSvc)
+	reminderSvc := system.NewReminderService(gdb, rdb, inboxSvc, notificationSvc)
 	auditSvc := system.NewAuditService(gdb)
 	syncConfigSvc := system.NewSyncConfigService(gdb, cfg.EncryptionKey)
 
@@ -125,7 +127,7 @@ func main() {
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
 	medicalHandler := medical.NewHandler(gdb, medical.NewMemberService(gdb), medical.NewVisitService(gdb), medical.NewExpenseService(gdb), medical.NewBodyService(gdb))
 
-	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc, syncConfigSvc)
+	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc, syncConfigSvc, inboxSvc, reminderSvc)
 
 	router := newRouter(cfg, gdb, store)
 	v1 := router.Group("/api/v1")
@@ -157,6 +159,15 @@ func main() {
 			}
 		}()
 		notificationSvc.NotifyDailyReminders(false)
+	})
+	// 每分钟检查到期的自定义提醒（Asia/Shanghai）。
+	_, _ = scheduler.AddFunc("* * * * *", func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				slog.Error("自定义提醒扫描失败", "panic", recovered)
+			}
+		}()
+		reminderSvc.DispatchDueReminders()
 	})
 	// 每天 02:00 / 08:00 / 14:00 / 20:00（Asia/Shanghai）自动拉取已开启定时同步的站点收入与签到数据。
 	_, _ = scheduler.AddFunc("0 2,8,14,20 * * *", func() {

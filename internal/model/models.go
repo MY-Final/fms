@@ -395,13 +395,28 @@ func (SysMailConfig) TableName() string { return "sys_mail_config" }
 
 type SysNotificationConfig struct {
 	Base
-	EmailEnabled   int8    `gorm:"column:email_enabled"`
-	NotifyEmail    *string `gorm:"column:notify_email"`
-	ReminderDays   int     `gorm:"column:reminder_days"`
-	GotifyEnabled  int8    `gorm:"column:gotify_enabled"`
-	GotifyURL      *string `gorm:"column:gotify_url"`
-	GotifyToken    *string `gorm:"column:gotify_token"`
-	GotifyPriority int     `gorm:"column:gotify_priority"`
+	EmailEnabled     int8    `gorm:"column:email_enabled"`
+	NotifyEmail      *string `gorm:"column:notify_email"`
+	ReminderDays     int     `gorm:"column:reminder_days"`
+	GotifyEnabled    int8    `gorm:"column:gotify_enabled"`
+	GotifyURL        *string `gorm:"column:gotify_url"`
+	GotifyToken      *string `gorm:"column:gotify_token"`
+	GotifyPriority   int     `gorm:"column:gotify_priority"`
+	WecomEnabled     int8    `gorm:"column:wecom_enabled"`
+	WecomWebhook     *string `gorm:"column:wecom_webhook"`
+	TelegramEnabled  int8    `gorm:"column:telegram_enabled"`
+	TelegramBotToken *string `gorm:"column:telegram_bot_token"`
+	TelegramChatID   *string `gorm:"column:telegram_chat_id"`
+	BarkEnabled      int8    `gorm:"column:bark_enabled"`
+	BarkURL          *string `gorm:"column:bark_url"`
+	BarkDeviceKey    *string `gorm:"column:bark_device_key"`
+	NtfyEnabled      int8    `gorm:"column:ntfy_enabled"`
+	NtfyServer       *string `gorm:"column:ntfy_server"`
+	NtfyTopic        *string `gorm:"column:ntfy_topic"`
+	NtfyToken        *string `gorm:"column:ntfy_token"`
+	WebhookEnabled   int8    `gorm:"column:webhook_enabled"`
+	WebhookURL       *string `gorm:"column:webhook_url"`
+	WebhookSecret    *string `gorm:"column:webhook_secret"`
 }
 
 func (SysNotificationConfig) TableName() string { return "sys_notification_config" }
@@ -414,6 +429,36 @@ type SysNotificationRule struct {
 }
 
 func (SysNotificationRule) TableName() string { return "sys_notification_rule" }
+
+type SysInboxNotification struct {
+	Base
+	TenantID  int64      `gorm:"column:tenant_id"`
+	UserID    int64      `gorm:"column:user_id"`
+	EventType string     `gorm:"column:event_type"`
+	Title     string     `gorm:"column:title"`
+	Content   string     `gorm:"column:content"`
+	BizType   *string    `gorm:"column:biz_type"`
+	BizID     *int64     `gorm:"column:biz_id"`
+	ReadAt    *time.Time `gorm:"column:read_at"`
+}
+
+func (SysInboxNotification) TableName() string { return "sys_inbox_notification" }
+
+type SysCustomReminder struct {
+	Base
+	TenantID      int64      `gorm:"column:tenant_id"`
+	CreatorUserID int64      `gorm:"column:creator_user_id"`
+	Title         string     `gorm:"column:title"`
+	Content       string     `gorm:"column:content"`
+	NextFireAt    time.Time  `gorm:"column:next_fire_at"`
+	RepeatType    string     `gorm:"column:repeat_type"`
+	RepeatUntil   *time.Time `gorm:"column:repeat_until"`
+	NotifyScope   string     `gorm:"column:notify_scope"`
+	Enabled       int8       `gorm:"column:enabled"`
+	LastFiredAt   *time.Time `gorm:"column:last_fired_at"`
+}
+
+func (SysCustomReminder) TableName() string { return "sys_custom_reminder" }
 
 type NoteItem struct {
 	Base
@@ -496,17 +541,20 @@ func (BillPayment) TableName() string { return "bill_payment" }
 
 type RelayRecharge struct {
 	Base
-	TenantID       int64               `gorm:"column:tenant_id"`
-	Platform       string              `gorm:"column:platform"`
-	AccountLabel   *string             `gorm:"column:account_label"`
-	Amount         decimal.Decimal     `gorm:"column:amount"`
-	CreditAmount   decimal.NullDecimal `gorm:"column:credit_amount"`
-	CreditCurrency string              `gorm:"column:credit_currency"`
-	PaidTime       time.Time           `gorm:"column:paid_time"`
-	PaymentChannel *string             `gorm:"column:payment_channel"`
-	TransactionNo  *string             `gorm:"column:transaction_no"`
-	Status         string              `gorm:"column:status"`
-	Remark         *string             `gorm:"column:remark"`
+	TenantID        int64               `gorm:"column:tenant_id"`
+	Platform        string              `gorm:"column:platform"`
+	AccountLabel    *string             `gorm:"column:account_label"`
+	Amount          decimal.Decimal     `gorm:"column:amount"`
+	CreditAmount    decimal.NullDecimal `gorm:"column:credit_amount"`
+	CreditCurrency  string              `gorm:"column:credit_currency"`
+	PaidTime        time.Time           `gorm:"column:paid_time"`
+	PaymentChannel  *string             `gorm:"column:payment_channel"`
+	TransactionNo   *string             `gorm:"column:transaction_no"`
+	Status          string              `gorm:"column:status"`
+	SettlementType  string              `gorm:"column:settlement_type"`
+	SettlementMonth *string             `gorm:"column:settlement_month"`
+	SettledTime     *time.Time          `gorm:"column:settled_time"`
+	Remark          *string             `gorm:"column:remark"`
 }
 
 func (RelayRecharge) TableName() string { return "relay_recharge" }

@@ -166,6 +166,10 @@ var (
 	RelaySyncNotConfigured    = ErrorCode{5010, "请先在系统设置中配置站点 BaseURL 与 Token"}
 	RelaySyncURLInvalid       = ErrorCode{5011, "站点 BaseURL 格式不合法，请以 http:// 或 https:// 开头"}
 	RelaySyncFailed           = ErrorCode{5012, "站点数据同步失败"}
+	NotifyChannelNotConfigured = ErrorCode{5013, "请先完善该通知渠道的必填配置"}
+	NotifyChannelInvalid       = ErrorCode{5014, "不支持的通知渠道"}
+	InboxNotFound              = ErrorCode{5015, "通知不存在"}
+	ReminderNotFound           = ErrorCode{5016, "自定义提醒不存在"}
 )
 
 // BizError 是唯一允许业务代码抛出的错误类型。

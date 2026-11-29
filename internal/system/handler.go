@@ -15,17 +15,23 @@ import (
 )
 
 type Handler struct {
-	db       *gorm.DB
-	mail     *MailConfigService
-	notify   *NotificationConfigService
-	notifier *NotificationService
-	audit    *AuditService
-	syncCfg  *SyncConfigService
+	db        *gorm.DB
+	mail      *MailConfigService
+	notify    *NotificationConfigService
+	notifier  *NotificationService
+	audit     *AuditService
+	syncCfg   *SyncConfigService
+	inbox     *InboxService
+	reminders *ReminderService
 }
 
 func NewHandler(db *gorm.DB, mailSvc *MailConfigService, notifyConfig *NotificationConfigService,
-	notifier *NotificationService, audit *AuditService, syncCfg *SyncConfigService) *Handler {
-	return &Handler{db: db, mail: mailSvc, notify: notifyConfig, notifier: notifier, audit: audit, syncCfg: syncCfg}
+	notifier *NotificationService, audit *AuditService, syncCfg *SyncConfigService,
+	inbox *InboxService, reminders *ReminderService) *Handler {
+	return &Handler{
+		db: db, mail: mailSvc, notify: notifyConfig, notifier: notifier,
+		audit: audit, syncCfg: syncCfg, inbox: inbox, reminders: reminders,
+	}
 }
 
 func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
@@ -33,6 +39,12 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	notifyPerm := cauth.RequirePermission(h.db, "system:notify:config")
 	opPerm := cauth.RequirePermission(h.db, "system:log:operation:view")
 	loginPerm := cauth.RequirePermission(h.db, "system:log:login:query")
+	inboxQuery := cauth.RequirePermission(h.db, "system:inbox:query")
+	inboxEdit := cauth.RequirePermission(h.db, "system:inbox:edit")
+	remQuery := cauth.RequirePermission(h.db, "system:reminder:query")
+	remAdd := cauth.RequirePermission(h.db, "system:reminder:add")
+	remEdit := cauth.RequirePermission(h.db, "system:reminder:edit")
+	remDelete := cauth.RequirePermission(h.db, "system:reminder:delete")
 
 	mailGroup := v1.Group("/system/mail")
 	mailGroup.GET("", mailPerm, h.GetMail)
@@ -43,7 +55,25 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	notifyGroup.GET("", notifyPerm, h.GetNotification)
 	notifyGroup.PUT("", notifyPerm, h.UpdateNotification)
 	notifyGroup.POST("/remind", notifyPerm, h.RemindNow)
-	notifyGroup.POST("/test/gotify", notifyPerm, h.TestGotify)
+	notifyGroup.POST("/test/:channel", notifyPerm, h.TestChannel)
+
+	if h.inbox != nil {
+		inboxGroup := v1.Group("/system/inbox")
+		inboxGroup.GET("", inboxQuery, h.ListInbox)
+		inboxGroup.GET("/unread-count", inboxQuery, h.UnreadInboxCount)
+		inboxGroup.PUT("/read-all", inboxEdit, h.MarkAllInboxRead)
+		inboxGroup.PUT("/:id/read", inboxEdit, h.MarkInboxRead)
+		inboxGroup.DELETE("/:id", inboxEdit, h.DeleteInbox)
+	}
+
+	if h.reminders != nil {
+		remGroup := v1.Group("/system/reminders")
+		remGroup.GET("", remQuery, h.ListReminders)
+		remGroup.POST("", remAdd, h.CreateReminder)
+		remGroup.PUT("/:id", remEdit, h.UpdateReminder)
+		remGroup.PUT("/:id/toggle", remEdit, h.ToggleReminder)
+		remGroup.DELETE("/:id", remDelete, h.DeleteReminder)
+	}
 
 	logs := v1.Group("/system/logs")
 	logs.GET("/operations", opPerm, h.Operations)
@@ -223,6 +253,159 @@ func (h *Handler) RemindNow(c *gin.Context) {
 
 func (h *Handler) TestGotify(c *gin.Context) {
 	if err := h.notifier.TestGotify(c.Request.Context()); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) TestChannel(c *gin.Context) {
+	if err := h.notifier.TestChannel(c.Request.Context(), c.Param("channel")); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) ListInbox(c *gin.Context) {
+	page, ok := api.ParsePage(c)
+	if !ok {
+		return
+	}
+	query := InboxQuery{
+		Status:    c.Query("status"),
+		Keyword:   c.Query("keyword"),
+		EventType: c.Query("eventType"),
+	}
+	result, err := h.inbox.Page(c.Request.Context(), page, query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
+}
+
+func (h *Handler) UnreadInboxCount(c *gin.Context) {
+	count, err := h.inbox.UnreadCount(c.Request.Context(), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, map[string]int64{"count": count})
+}
+
+func (h *Handler) MarkInboxRead(c *gin.Context) {
+	id, ok := web.ParsePathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.inbox.MarkRead(c.Request.Context(), id, cauth.SessionFrom(c)); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) MarkAllInboxRead(c *gin.Context) {
+	if err := h.inbox.MarkAllRead(c.Request.Context(), cauth.SessionFrom(c)); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) DeleteInbox(c *gin.Context) {
+	id, ok := web.ParsePathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.inbox.Delete(c.Request.Context(), id, cauth.SessionFrom(c)); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) ListReminders(c *gin.Context) {
+	page, ok := api.ParsePage(c)
+	if !ok {
+		return
+	}
+	result, err := h.reminders.List(c.Request.Context(), page, c.Query("keyword"), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
+}
+
+func (h *Handler) CreateReminder(c *gin.Context) {
+	var dto ReminderCreateDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.Required(dto.Title, "提醒标题不能为空") },
+		func() string { return web.MaxLen(dto.Title, 120, "提醒标题最多 120 个字符") },
+		func() string { return web.MaxLen(dto.Content, 1000, "提醒内容最多 1000 个字符") },
+	) {
+		return
+	}
+	id, err := h.reminders.Create(c.Request.Context(), dto, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, api.ID(id))
+}
+
+func (h *Handler) UpdateReminder(c *gin.Context) {
+	id, ok := web.ParsePathID(c, "id")
+	if !ok {
+		return
+	}
+	var dto ReminderUpdateDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.Required(dto.Title, "提醒标题不能为空") },
+		func() string { return web.MaxLen(dto.Title, 120, "提醒标题最多 120 个字符") },
+		func() string { return web.MaxLen(dto.Content, 1000, "提醒内容最多 1000 个字符") },
+	) {
+		return
+	}
+	if err := h.reminders.Update(c.Request.Context(), id, dto, cauth.SessionFrom(c)); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) ToggleReminder(c *gin.Context) {
+	id, ok := web.ParsePathID(c, "id")
+	if !ok {
+		return
+	}
+	var dto ReminderToggleDTO
+	if c.Request.ContentLength > 0 {
+		if !api.BindJSON(c, &dto) {
+			return
+		}
+	}
+	if err := h.reminders.Toggle(c.Request.Context(), id, dto, cauth.SessionFrom(c)); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+func (h *Handler) DeleteReminder(c *gin.Context) {
+	id, ok := web.ParsePathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.reminders.Delete(c.Request.Context(), id, cauth.SessionFrom(c)); err != nil {
 		api.Fail(c, err)
 		return
 	}
