@@ -86,7 +86,11 @@ export function SubscriptionsPage() {
   const channelDict = useDictionary("payment_channel")
 
   const [tab, setTab] = useState("items")
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
+  useEffect(() => {
+    const q = searchParams.get("q")
+    if (q !== null) setKeyword(q)
+  }, [searchParams])
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [category, setCategory] = useState("")
   const [status, setStatus] = useState("")

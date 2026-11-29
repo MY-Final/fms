@@ -23,9 +23,11 @@ import (
 	cauth "fms-go/internal/common/auth"
 	appErrors "fms-go/internal/common/errors"
 	"fms-go/internal/common/id"
+	"fms-go/internal/common/search"
 	"fms-go/internal/common/trace"
 	"fms-go/internal/config"
 	"fms-go/internal/dict"
+	"fms-go/internal/globalsearch"
 	"fms-go/internal/medical"
 	"fms-go/internal/note"
 	"fms-go/internal/platform/db"
@@ -113,12 +115,14 @@ func main() {
 	subscriptionPaymentSvc := subscription.NewPaymentService(gdb, subscriptionItemSvc)
 	subscriptionHandler := subscription.NewHandler(gdb, subscriptionItemSvc, subscriptionPaymentSvc)
 
-	noteHandler := note.NewHandler(gdb, note.NewService(gdb))
+	noteSvc := note.NewService(gdb)
+	noteHandler := note.NewHandler(gdb, noteSvc)
 	calendarHandler := calendar.NewHandler(gdb, calendar.NewService(gdb))
 
 	shoppingSvc := shopping.NewService(gdb, assetItemSvc)
 	shoppingHandler := shopping.NewHandler(gdb, shoppingSvc)
-	billHandler := bill.NewHandler(gdb, bill.NewService(gdb))
+	billSvc := bill.NewService(gdb)
+	billHandler := bill.NewHandler(gdb, billSvc)
 	relayHandler := relay.NewHandler(gdb, relay.NewService(gdb))
 	revenueHandler := relay.NewRevenueHandler(gdb, relay.NewRevenueService(gdb))
 	checkinHandler := relay.NewCheckinHandler(gdb, relay.NewCheckinService(gdb))
@@ -126,7 +130,21 @@ func main() {
 	relaySyncSvc := relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc})
 	relaySyncHandler := relay.NewSyncHandler(gdb, relaySyncSvc)
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
-	medicalHandler := medical.NewHandler(gdb, medical.NewMemberService(gdb), medical.NewVisitService(gdb), medical.NewExpenseService(gdb), medical.NewBodyService(gdb))
+	medicalVisitSvc := medical.NewVisitService(gdb)
+	medicalHandler := medical.NewHandler(gdb, medical.NewMemberService(gdb), medicalVisitSvc, medical.NewExpenseService(gdb), medical.NewBodyService(gdb))
+	globalSearchSvc := globalsearch.NewService(gdb, []globalsearch.ModuleProvider{
+		{Module: "asset", Label: "资产", Perm: "asset:item:query", Search: assetItemSvc.Search},
+		{Module: "note", Label: "笔记", Perm: "note:item:query", Search: noteSvc.Search},
+		{Module: "subscription", Label: "订阅", Perm: "subscription:item:query", Search: subscriptionItemSvc.Search},
+		{
+			Module: "bill", Label: "账单", Perm: "bill:item:query",
+			Search: func(ctx context.Context, keyword string, limit int, _ *cauth.Session) ([]search.Item, error) {
+				return billSvc.Search(ctx, keyword, limit)
+			},
+		},
+		{Module: "medical", Label: "就诊", Perm: "medical:visit:query", Search: medicalVisitSvc.Search},
+	})
+	globalSearchHandler := globalsearch.NewHandler(globalSearchSvc)
 
 	systemHandler := system.NewHandler(gdb, mailConfigSvc, notifyConfigSvc, notificationSvc, auditSvc, syncConfigSvc, inboxSvc, reminderSvc, recycleSvc)
 
@@ -148,6 +166,7 @@ func main() {
 	relaySyncHandler.RegisterRoutes(v1)
 	dictHandler.RegisterRoutes(v1)
 	medicalHandler.RegisterRoutes(v1)
+	globalSearchHandler.RegisterRoutes(v1)
 	systemHandler.RegisterRoutes(v1)
 
 	// 每天 09:00（Asia/Shanghai）检查到期资产、订阅、账单与运营成本。

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import {
   ArrowRight,
   Box,
@@ -9,16 +10,19 @@ import {
   Plus,
   Search,
   ShoppingCart,
+  Stethoscope,
   Sun,
   Wallet,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
+import { globalSearch } from "@/api/search"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { useAuth } from "@/lib/auth"
 import { navGroups, permissionCodes } from "@/lib/constants"
 import { useTheme } from "@/lib/theme"
+import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 
 type CommandItem = {
@@ -42,7 +46,16 @@ export function CommandPalette({
   const { hasPermission } = useAuth()
   const { resolvedTheme, setTheme } = useTheme()
   const [query, setQuery] = useState("")
+  const debouncedQuery = useDebouncedValue(query.trim(), 250)
   const [activeIndex, setActiveIndex] = useState(0)
+
+  const searchQuery = useQuery({
+    queryKey: ["global-search", debouncedQuery],
+    queryFn: () => globalSearch(debouncedQuery, 5),
+    enabled: open && debouncedQuery.length > 0,
+    staleTime: 10_000,
+    retry: 0,
+  })
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -160,20 +173,52 @@ export function CommandPalette({
     return list
   }, [hasPermission, navigate, resolvedTheme, setTheme])
 
+  const moduleIcons: Record<string, React.ComponentType<{ className?: string }>> = {
+    asset: Box,
+    note: NotebookPen,
+    subscription: CreditCard,
+    bill: Wallet,
+    medical: Stethoscope,
+  }
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return items
-    return items.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.hint?.toLowerCase().includes(q) ||
-        item.keywords?.toLowerCase().includes(q),
-    )
-  }, [items, query])
+    const localFiltered = !q
+      ? items
+      : items.filter(
+          (item) =>
+            item.label.toLowerCase().includes(q) ||
+            item.hint?.toLowerCase().includes(q) ||
+            item.keywords?.toLowerCase().includes(q),
+        )
+
+    if (!q || !searchQuery.data?.groups?.length) {
+      return localFiltered
+    }
+
+    const remoteItems: CommandItem[] = []
+    for (const group of searchQuery.data.groups) {
+      const icon = moduleIcons[group.module] ?? Search
+      for (const item of group.items) {
+        remoteItems.push({
+          id: `remote-${group.module}-${item.id}`,
+          group: group.label,
+          label: item.title,
+          hint: item.subtitle,
+          icon,
+          onSelect: () => navigate(item.url),
+        })
+      }
+    }
+
+    const quickItems = localFiltered.filter((i) => i.group === "快捷新建")
+    const otherLocal = localFiltered.filter((i) => i.group !== "快捷新建")
+    return [...quickItems, ...remoteItems, ...otherLocal]
+  }, [items, query, searchQuery.data, navigate])
 
   useEffect(() => {
     setActiveIndex(0)
-  }, [query])
+  }, [query, filtered.length])
 
   const runItem = (item?: CommandItem) => {
     if (!item) return
@@ -205,7 +250,7 @@ export function CommandPalette({
                 runItem(filtered[activeIndex])
               }
             }}
-            placeholder="搜索页面、快捷新建或切换主题…"
+            placeholder="搜索资产、笔记、订阅、账单、就诊或跳转页面…"
             className="h-8 border-0 bg-transparent px-0 text-[13px] shadow-none focus-visible:ring-0"
           />
           <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline-block">
@@ -214,9 +259,12 @@ export function CommandPalette({
         </div>
 
         <div className="scrollbar-thin max-h-[340px] overflow-y-auto p-1.5">
+          {query.trim().length > 0 && searchQuery.isFetching && (
+            <div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">搜索中…</div>
+          )}
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-[12px] text-muted-foreground">
-              没有找到匹配的命令或页面
+              {searchQuery.isFetching ? "搜索中…" : "没有找到相关记录"}
             </div>
           ) : (
             filtered.map((item, index) => {

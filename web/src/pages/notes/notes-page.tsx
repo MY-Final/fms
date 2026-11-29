@@ -52,7 +52,11 @@ export function NotesPage() {
   const confirm = useConfirm()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
+  useEffect(() => {
+    const q = searchParams.get("q")
+    if (q !== null) setKeyword(q)
+  }, [searchParams])
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [pinned, setPinned] = useState("all")
   const [page, setPage] = useState(1)

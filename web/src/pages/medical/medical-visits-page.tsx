@@ -1,6 +1,7 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarClock, CircleDollarSign, Lock, Pencil, Plus, ReceiptText, ShieldCheck, Stethoscope, Trash2 } from "lucide-react"
+import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import {
@@ -77,8 +78,16 @@ export function MedicalVisitsPage() {
   const canAddExpense = hasPermission("medical:expense:add")
   const canDeleteExpense = hasPermission("medical:expense:delete")
 
+  const [searchParams] = useSearchParams()
   const [current, setCurrent] = useState(1)
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
+  useEffect(() => {
+    const q = searchParams.get("q")
+    if (q !== null) {
+      setKeyword(q)
+      setCurrent(1)
+    }
+  }, [searchParams])
   const [memberId, setMemberId] = useState<string>("ALL")
   const [reimburseStatus, setReimburseStatus] = useState<string>("ALL")
 
