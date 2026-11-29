@@ -64,6 +64,13 @@ export function resolvePresetRange(preset: Exclude<DateRangePresetKey, "custom">
   }
 }
 
+export function createPresetDateRange(
+  preset: Exclude<DateRangePresetKey, "custom"> = "month",
+): DateRangeValue {
+  const { from, to } = resolvePresetRange(preset)
+  return { preset, from, to }
+}
+
 export function DateRangePicker({
   value,
   onChange,
