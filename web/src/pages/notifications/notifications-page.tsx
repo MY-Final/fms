@@ -26,7 +26,7 @@ import {
 } from "@/api/notification"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { DatePicker, DateTimePicker } from "@/components/shared/date-picker"
-import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Field, FormGrid } from "@/components/shared/form"
 import { PageHeader } from "@/components/shared/page-header"
@@ -147,7 +147,7 @@ export function NotificationsPage() {
   const [inboxStatus, setInboxStatus] = useState<"all" | "unread">("all")
   const [inboxEventType, setInboxEventType] = useState<string>("ALL")
   const [inboxKeyword, setInboxKeyword] = useState("")
-  const [inboxRange, setInboxRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
+  const [inboxRange, setInboxRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
   const [inboxPage, setInboxPage] = useState(1)
   const [inboxSize, setInboxSize] = useState(15)
 

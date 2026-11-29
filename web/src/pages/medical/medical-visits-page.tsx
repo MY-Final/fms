@@ -24,7 +24,7 @@ import {
 } from "@/api/medical"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { DatePicker } from "@/components/shared/date-picker"
-import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
@@ -91,7 +91,7 @@ export function MedicalVisitsPage() {
   }, [searchParams])
   const [memberId, setMemberId] = useState<string>("ALL")
   const [reimburseStatus, setReimburseStatus] = useState<string>("ALL")
-  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
+  const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<MedicalVisitVO | null>(null)

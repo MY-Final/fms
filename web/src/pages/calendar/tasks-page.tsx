@@ -46,7 +46,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { CalendarItemDialog } from "@/pages/calendar/calendar-item-dialog"
 import { useAuth } from "@/lib/auth"
@@ -66,7 +66,7 @@ export function TasksPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [keyword, setKeyword] = useState("")
   const [status, setStatus] = useState("")
-  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
+  const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<CalendarItemVO | null>(null)
   const [defaultDate, setDefaultDate] = useState<string | undefined>()

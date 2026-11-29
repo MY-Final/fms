@@ -39,7 +39,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { ShoppingItemDialog } from "@/pages/shopping/shopping-item-dialog"
 import { ShoppingStockInDialog } from "@/pages/shopping/shopping-stock-in-dialog"
@@ -69,7 +69,7 @@ export function ShoppingPage() {
   const [stockInItem, setStockInItem] = useState<ShoppingItemVO | null>(null)
   const [quickName, setQuickName] = useState("")
   const [quickQty, setQuickQty] = useState("1")
-  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
+  const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
 
   const canAdd = hasPermission(permissionCodes.shoppingAdd)
   const canEdit = hasPermission(permissionCodes.shoppingEdit)

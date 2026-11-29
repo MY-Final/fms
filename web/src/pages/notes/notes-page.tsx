@@ -40,7 +40,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { useAuth } from "@/lib/auth"
 import { permissionCodes } from "@/lib/constants"
@@ -60,7 +60,7 @@ export function NotesPage() {
   }, [searchParams])
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [pinned, setPinned] = useState("all")
-  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
+  const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(12)
   const [dialogOpen, setDialogOpen] = useState(false)

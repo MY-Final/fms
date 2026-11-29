@@ -33,7 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { useAuth } from "@/lib/auth"
 import { logModuleLabels, permissionCodes } from "@/lib/constants"
@@ -49,7 +49,7 @@ export function LogsPage() {
   const debouncedOpKeyword = useDebouncedValue(opKeyword, 300)
   const [opModule, setOpModule] = useState("")
   const [opSuccess, setOpSuccess] = useState("")
-  const [opRange, setOpRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
+  const [opRange, setOpRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
   const [opPage, setOpPage] = useState(1)
   const [opSize, setOpSize] = useState(20)
   const [selectedOp, setSelectedOp] = useState<OperationLogVO | null>(null)
@@ -57,7 +57,7 @@ export function LogsPage() {
   const [loginKeyword, setLoginKeyword] = useState("")
   const debouncedLoginKeyword = useDebouncedValue(loginKeyword, 300)
   const [loginSuccess, setLoginSuccess] = useState("")
-  const [loginRange, setLoginRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
+  const [loginRange, setLoginRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
   const [loginPage, setLoginPage] = useState(1)
   const [loginSize, setLoginSize] = useState(20)
   const [selectedLogin, setSelectedLogin] = useState<LoginLogVO | null>(null)
