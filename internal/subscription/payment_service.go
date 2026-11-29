@@ -76,9 +76,6 @@ func (s *PaymentService) Create(ctx context.Context, dto PaymentCreateDTO, sessi
 		return 0, err
 	}
 	amount := scaleMoney(decimalOr(dto.Amount, decimal.Zero))
-	if amount.IsNegative() {
-		return 0, appErrors.New(appErrors.SubscriptionPaymentAmountInvalid)
-	}
 	rate := item.ExchangeRate
 	if dto.ExchangeRate != nil {
 		rate, err = normalizeRate(dto.ExchangeRate)
@@ -118,9 +115,6 @@ func (s *PaymentService) Update(ctx context.Context, id int64, dto PaymentUpdate
 		return err
 	}
 	amount := scaleMoney(decimalOr(dto.Amount, decimal.Zero))
-	if amount.IsNegative() {
-		return appErrors.New(appErrors.SubscriptionPaymentAmountInvalid)
-	}
 	rate := existing.ExchangeRate
 	if dto.ExchangeRate != nil {
 		rate, err = normalizeRate(dto.ExchangeRate)

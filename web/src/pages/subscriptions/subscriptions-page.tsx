@@ -634,8 +634,12 @@ export function SubscriptionsPage() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="num text-right">{formatMoney(payment.amount, payment.currency)}</TableCell>
-                        <TableCell className="num text-right font-medium">{formatMoney(payment.amountCny)}</TableCell>
+                        <TableCell className={`num text-right ${Number(payment.amount) < 0 ? "text-emerald-600" : ""}`}>
+                          {formatMoney(payment.amount, payment.currency)}
+                        </TableCell>
+                        <TableCell className={`num text-right font-medium ${Number(payment.amountCny) < 0 ? "text-emerald-600" : ""}`}>
+                          {formatMoney(payment.amountCny)}
+                        </TableCell>
                         <TableCell>{formatDate(payment.paidDate)}</TableCell>
                         <TableCell className="text-[11px] text-muted-foreground">
                           {formatDate(payment.periodStart)} ~ {formatDate(payment.periodEnd)}

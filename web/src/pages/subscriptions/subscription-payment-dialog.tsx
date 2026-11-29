@@ -166,8 +166,14 @@ export function SubscriptionPaymentDialog({
           )}
 
           <FormGrid>
-            <Field label="金额" required>
-              <Input type="number" min={0} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <Field label="金额（退款填负数）" required>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="正数为扣款，负数为退款"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
             </Field>
             <Field label="币种" required>
               <Input value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} />

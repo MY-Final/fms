@@ -359,7 +359,6 @@ func validatePayment(c *gin.Context, amount *decimal.Decimal, currency string, r
 			}
 			return ""
 		},
-		func() string { return decimalMin(amount, "金额不能为负数") },
 		func() string { return decimalDigits(amount, 10, 2, "金额最多 10 位整数、2 位小数") },
 		func() string { return web.Required(currency, "币种不能为空") },
 		func() string { return web.MaxLen(currency, 8, "币种非法") },
