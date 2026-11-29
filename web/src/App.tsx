@@ -20,6 +20,9 @@ import { CalendarPage } from "@/pages/calendar/calendar-page"
 import { TasksPage } from "@/pages/calendar/tasks-page"
 import { ShoppingPage } from "@/pages/shopping/shopping-page"
 import { BillsPage } from "@/pages/bills/bills-page"
+import { BodyMetricsPage } from "@/pages/medical/body-metrics-page"
+import { MedicalMembersPage } from "@/pages/medical/medical-members-page"
+import { MedicalVisitsPage } from "@/pages/medical/medical-visits-page"
 import { RelayPage } from "@/pages/relay/relay-page"
 import { RevenuePage } from "@/pages/relay/revenue-page"
 import { CheckinPage } from "@/pages/relay/checkin-page"
@@ -127,6 +130,9 @@ export default function App() {
                 <Route path="tasks" element={<TasksPage />} />
                 <Route path="shopping" element={<ShoppingPage />} />
                 <Route path="bills" element={<BillsPage />} />
+                <Route path="medical/visits" element={<MedicalVisitsPage />} />
+                <Route path="medical/body" element={<BodyMetricsPage />} />
+                <Route path="medical/members" element={<MedicalMembersPage />} />
                 <Route path="relay/recharges" element={<RelayPage />} />
                 <Route path="relay/dashboard" element={<BusinessDashboardPage />} />
                 <Route path="relay/revenues" element={<RevenuePage />} />

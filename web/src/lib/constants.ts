@@ -8,14 +8,17 @@ import {
   Database,
   FileClock,
   Gift,
+  HeartPulse,
   LayoutDashboard,
   LineChart,
   ListChecks,
   NotebookPen,
+  Scale,
   Server,
   Settings,
   ShieldUser,
   ShoppingCart,
+  Stethoscope,
   Tags,
   Wallet,
   type LucideIcon,
@@ -63,6 +66,14 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "购物清单", to: "/shopping", icon: ShoppingCart, permission: "shopping:item:query" },
       { label: "周期账单", to: "/bills", icon: Wallet, permission: "bill:item:query" },
+    ],
+  },
+  {
+    label: "健康",
+    items: [
+      { label: "就诊与消费", to: "/medical/visits", icon: Stethoscope, permission: "medical:visit:query" },
+      { label: "身材管理", to: "/medical/body", icon: Scale, permission: "medical:body:query" },
+      { label: "健康档案", to: "/medical/members", icon: HeartPulse, permission: "medical:member:query" },
     ],
   },
   {
@@ -237,6 +248,47 @@ export const dictTypeLabels: Record<string, string> = {
   bill_category: "账单分类",
 }
 
+export const medicalRelationLabels: Record<string, string> = {
+  SELF: "本人",
+  SPOUSE: "配偶",
+  PARENT: "父母",
+  CHILD: "子女",
+  OTHER: "其他",
+}
+
+export const medicalBloodTypeLabels: Record<string, string> = {
+  A: "A型",
+  B: "B型",
+  AB: "AB型",
+  O: "O型",
+  UNKNOWN: "未知",
+}
+
+export const medicalVisitTypeLabels: Record<string, string> = {
+  OUTPATIENT: "门诊",
+  EMERGENCY: "急诊",
+  INPATIENT: "住院",
+  CHECKUP: "体检",
+  ONLINE: "互联网医院",
+}
+
+export const medicalReimburseLabels: Record<string, string> = {
+  NONE: "无需报销",
+  PENDING: "待理赔",
+  REIMBURSED: "已报销",
+  REJECTED: "被拒赔",
+}
+
+export const medicalFeeTypeLabels: Record<string, string> = {
+  REGISTRATION: "挂号费",
+  EXAM: "检查检验",
+  MEDICINE: "药费",
+  TREATMENT: "治疗/手术",
+  HOSPITALIZATION: "住院费",
+  CHECKUP: "体检费",
+  OTHER: "其他",
+}
+
 export const logModuleLabels: Record<string, string> = {
   资产台账: "资产台账",
   资产分类: "资产分类",
@@ -247,6 +299,10 @@ export const logModuleLabels: Record<string, string> = {
   账单缴费记录: "账单缴费记录",
   日程任务: "日程任务",
   记事本: "记事本",
+  健康档案: "健康档案",
+  就诊记录: "就诊记录",
+  医疗消费: "医疗消费",
+  身材管理: "身材管理",
   中转充值: "中转充值",
   站点收入: "站点收入",
   签到奖励: "签到奖励",
