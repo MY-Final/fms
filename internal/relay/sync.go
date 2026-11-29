@@ -143,6 +143,9 @@ func (s *SyncService) SyncRevenues(ctx context.Context) (RevenueSyncResultVO, er
 			skippedExcl++
 			continue
 		}
+		if shouldSkipRevenueLog(it.Content) {
+			continue
+		}
 		logIDStr := strconv.FormatInt(it.ID, 10)
 		tradeNo := strings.TrimSpace(it.RequestID)
 		if tradeNo == "" {
@@ -369,11 +372,23 @@ func (s *SyncService) fetchLogs(ctx context.Context, creds SyncCredentials, logT
 	return all, nil
 }
 
+func shouldSkipRevenueLog(content string) bool {
+	lower := strings.ToLower(strings.TrimSpace(content))
+	if lower == "" {
+		return true
+	}
+	return strings.Contains(lower, "increased user quota") ||
+		strings.Contains(lower, "decreased user quota") ||
+		strings.Contains(lower, "overrode user quota") ||
+		strings.Contains(content, "调整用户额度") ||
+		strings.Contains(content, "重置用户额度")
+}
+
 func buildRevenueFromLog(tenantID int64, siteName string, it newAPILogItem, tradeNo string) model.SiteRevenue {
 	content := strings.TrimSpace(it.Content)
 	lower := strings.ToLower(content)
 	quotaVal := math.Round((float64(it.Quota)/500000.0)*100) / 100
-	if quotaVal == 0 {
+	if quotaVal == 0 && strings.Contains(content, "🥚") {
 		if m := reQuotaNum.FindStringSubmatch(content); len(m) >= 2 {
 			if v, err := strconv.ParseFloat(m[1], 64); err == nil {
 				quotaVal = math.Round(v*100) / 100
@@ -389,9 +404,9 @@ func buildRevenueFromLog(tenantID int64, siteName string, it newAPILogItem, trad
 	case strings.Contains(content, "兑换码") || strings.Contains(lower, "redemption"):
 		source = "redemption"
 		paymentMethod = "redemption_code"
-	case strings.Contains(content, "套餐订阅") || strings.Contains(lower, "subscription"):
+	case strings.Contains(content, "套餐订阅") || strings.Contains(content, "购买订阅") || strings.Contains(lower, "subscription"):
 		source = "subscription"
-		if strings.Contains(content, "余额支付") || strings.Contains(lower, "with balance") {
+		if strings.Contains(content, "余额支付") || strings.Contains(content, "使用余额") || strings.Contains(lower, "with balance") {
 			amount = 0
 			paymentMethod = "manual"
 		} else if m := reYuanAmount.FindStringSubmatch(content); len(m) >= 2 {
