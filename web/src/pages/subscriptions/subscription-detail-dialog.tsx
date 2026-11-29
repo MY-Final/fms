@@ -30,6 +30,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
+  DetailDialog,
+  DetailDialogBody,
+  DetailDialogHeader,
+} from "@/components/shared/detail-dialog"
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -168,9 +173,8 @@ export function SubscriptionDetailDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 sm:max-w-4xl">
-          <DialogHeader className="border-b border-border px-6 py-5">
+      <DetailDialog open={open} onOpenChange={onOpenChange}>
+        <DetailDialogHeader>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
                 <ProviderMark
@@ -240,9 +244,9 @@ export function SubscriptionDetailDialog({
                 )}
               </div>
             </div>
-          </DialogHeader>
+          </DetailDialogHeader>
 
-          <div className="px-6 pb-6">
+          <DetailDialogBody>
             <Tabs defaultValue="overview">
               <TabsList className="mt-1">
                 <TabsTrigger value="overview">订阅详情</TabsTrigger>
@@ -343,13 +347,15 @@ export function SubscriptionDetailDialog({
                         {(paymentsQuery.data ?? []).map((payment) => (
                           <TableRow key={payment.id}>
                             <TableCell className="pl-4">{formatDate(payment.paidDate)}</TableCell>
-                            <TableCell className="num text-right">
+                            <TableCell className={`num text-right ${Number(payment.amount) < 0 ? "text-emerald-600" : ""}`}>
                               {formatMoney(payment.amount, payment.currency)}
                               <div className="text-[10px] text-muted-foreground">
                                 汇率 {payment.exchangeRate} · 手续费 {payment.fee}
                               </div>
                             </TableCell>
-                            <TableCell className="num text-right font-medium">{formatMoney(payment.amountCny)}</TableCell>
+                            <TableCell className={`num text-right font-medium ${Number(payment.amountCny) < 0 ? "text-emerald-600" : ""}`}>
+                              {formatMoney(payment.amountCny)}
+                            </TableCell>
                             <TableCell className="text-[11px] text-muted-foreground">
                               {formatDate(payment.periodStart)} ~ {formatDate(payment.periodEnd)}
                             </TableCell>
@@ -387,9 +393,8 @@ export function SubscriptionDetailDialog({
                 )}
               </TabsContent>
             </Tabs>
-          </div>
-        </DialogContent>
-      </Dialog>
+          </DetailDialogBody>
+      </DetailDialog>
 
       <Dialog open={statusOpen} onOpenChange={setStatusOpen}>
         <DialogContent className="sm:max-w-md">

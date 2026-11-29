@@ -22,6 +22,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  DetailDialog,
+  DetailDialogBody,
+  DetailDialogHeader,
+} from "@/components/shared/detail-dialog"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -227,14 +232,14 @@ export function TaxonomyDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>分类与位置</DialogTitle>
-          </DialogHeader>
+      <DetailDialog open={open} onOpenChange={onOpenChange} size="md">
+        <DetailDialogHeader bordered={false} className="pb-3">
+          <DialogTitle>分类与位置</DialogTitle>
+        </DetailDialogHeader>
 
-          <Tabs value={mode} onValueChange={(value) => setMode(value as Mode)}>
-            <div className="flex items-center justify-between gap-3">
+        <DetailDialogBody scrollable={false}>
+          <Tabs value={mode} onValueChange={(value) => setMode(value as Mode)} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex shrink-0 items-center justify-between gap-3">
               <TabsList>
                 <TabsTrigger value="category">资产分类</TabsTrigger>
                 <TabsTrigger value="location">存放位置</TabsTrigger>
@@ -246,7 +251,7 @@ export function TaxonomyDialog({
               )}
             </div>
 
-            <TabsContent value={mode}>
+            <TabsContent value={mode} className="min-h-0 flex-1 overflow-y-auto">
               {(mode === "category" ? categoriesQuery.isLoading : locationsQuery.isLoading) ? (
                 <div className="grid gap-2">
                   {Array.from({ length: 4 }).map((_, index) => (
@@ -315,8 +320,8 @@ export function TaxonomyDialog({
               )}
             </TabsContent>
           </Tabs>
-        </DialogContent>
-      </Dialog>
+        </DetailDialogBody>
+      </DetailDialog>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="sm:max-w-md">
