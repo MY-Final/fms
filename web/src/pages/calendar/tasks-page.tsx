@@ -46,6 +46,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { CalendarItemDialog } from "@/pages/calendar/calendar-item-dialog"
 import { useAuth } from "@/lib/auth"
@@ -65,6 +66,7 @@ export function TasksPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [keyword, setKeyword] = useState("")
   const [status, setStatus] = useState("")
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<CalendarItemVO | null>(null)
   const [defaultDate, setDefaultDate] = useState<string | undefined>()
@@ -82,8 +84,13 @@ export function TasksPage() {
   }, [searchParams, setSearchParams, canAdd])
 
   const tasksQuery = useQuery({
-    queryKey: ["tasks"],
-    queryFn: () => fetchCalendarItems({ itemType: "TASK" }),
+    queryKey: ["tasks", dateRange.from, dateRange.to],
+    queryFn: () =>
+      fetchCalendarItems({
+        itemType: "TASK",
+        startDate: dateRange.from || undefined,
+        endDate: dateRange.to || undefined,
+      }),
   })
 
   const tasks = tasksQuery.data ?? []
@@ -187,13 +194,15 @@ export function TasksPage() {
             ))}
           </SelectContent>
         </Select>
-        {(keyword || status) && (
+        <DateRangePicker value={dateRange} onChange={setDateRange} />
+        {(keyword || status || dateRange.from || dateRange.to) && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
               setKeyword("")
               setStatus("")
+              setDateRange({ preset: "all", from: "", to: "" })
             }}
           >
             <SearchX /> 清空

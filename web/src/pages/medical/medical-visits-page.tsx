@@ -24,6 +24,7 @@ import {
 } from "@/api/medical"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { DatePicker } from "@/components/shared/date-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
@@ -90,6 +91,7 @@ export function MedicalVisitsPage() {
   }, [searchParams])
   const [memberId, setMemberId] = useState<string>("ALL")
   const [reimburseStatus, setReimburseStatus] = useState<string>("ALL")
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ preset: "all", from: "", to: "" })
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<MedicalVisitVO | null>(null)
@@ -116,7 +118,7 @@ export function MedicalVisitsPage() {
   })
 
   const { data: pageData, isLoading } = useQuery({
-    queryKey: ["medical", "visits", { current, keyword, memberId, reimburseStatus }],
+    queryKey: ["medical", "visits", { current, keyword, memberId, reimburseStatus, from: dateRange.from, to: dateRange.to }],
     queryFn: () =>
       pageMedicalVisits({
         current,
@@ -124,6 +126,8 @@ export function MedicalVisitsPage() {
         keyword: keyword || undefined,
         memberId: memberId === "ALL" ? undefined : memberId,
         reimburseStatus: reimburseStatus === "ALL" ? undefined : reimburseStatus,
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
       }),
   })
 
@@ -326,6 +330,13 @@ export function MedicalVisitsPage() {
               ))}
             </SelectContent>
           </Select>
+          <DateRangePicker
+            value={dateRange}
+            onChange={(next) => {
+              setDateRange(next)
+              setCurrent(1)
+            }}
+          />
         </div>
 
         {isLoading ? (
