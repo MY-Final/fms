@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CheckSquare,
   Coins,
+  Copy,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -89,6 +90,7 @@ export function RelayPage() {
   const [settleOpen, setSettleOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [editing, setEditing] = useState<RelayRechargeVO | null>(null)
+  const [duplicating, setDuplicating] = useState<RelayRechargeVO | null>(null)
   const [detailItem, setDetailItem] = useState<RelayRechargeVO | null>(null)
 
   const canAdd = hasPermission(permissionCodes.relayAdd)
@@ -98,6 +100,7 @@ export function RelayPage() {
   useEffect(() => {
     if (searchParams.get("new") === "1" && canAdd) {
       setEditing(null)
+      setDuplicating(null)
       setFormOpen(true)
       setSearchParams({}, { replace: true })
     }
@@ -442,9 +445,21 @@ export function RelayPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          {canAdd && (
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setEditing(null)
+                                setDuplicating(item)
+                                setFormOpen(true)
+                              }}
+                            >
+                              <Copy /> 复制新建
+                            </DropdownMenuItem>
+                          )}
                           {canEdit && (
                             <DropdownMenuItem
                               onSelect={() => {
+                                setDuplicating(null)
                                 setEditing(item)
                                 setFormOpen(true)
                               }}
@@ -483,7 +498,16 @@ export function RelayPage() {
         )}
       </Card>
 
-      <RelayFormDialog open={formOpen} onOpenChange={setFormOpen} recharge={editing} onSaved={refresh} />
+      <RelayFormDialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open)
+          if (!open) setDuplicating(null)
+        }}
+        recharge={editing}
+        duplicateFrom={duplicating}
+        onSaved={refresh}
+      />
       <RelaySettleDialog
         open={settleOpen}
         onOpenChange={setSettleOpen}

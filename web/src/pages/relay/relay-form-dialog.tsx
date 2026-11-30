@@ -32,11 +32,13 @@ export function RelayFormDialog({
   open,
   onOpenChange,
   recharge,
+  duplicateFrom,
   onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   recharge?: RelayRechargeVO | null
+  duplicateFrom?: RelayRechargeVO | null
   onSaved: () => void
 }) {
   const channelDict = useDictionary("payment_channel")
@@ -58,22 +60,23 @@ export function RelayFormDialog({
 
   useEffect(() => {
     if (!open) return
-    if (recharge) {
-      setPlatform(recharge.platform)
-      setAccountLabel(recharge.accountLabel ?? "")
-      setAmount(String(recharge.amount ?? 0))
-      setCreditAmount(recharge.creditAmount == null ? "" : String(recharge.creditAmount))
-      setCreditCurrency(recharge.creditCurrency || "USD")
-      setPaidTime(datetimeInputValue(recharge.paidTime) || nowLocalInput())
-      setChannel(recharge.paymentChannel ?? "")
-      setTransactionNo(recharge.transactionNo ?? "")
-      setStatus(recharge.status)
-      setSettlementType(recharge.settlementType ?? "PREPAID")
-      setSettlementMonth(recharge.settlementMonth ?? "")
-      setRemark(recharge.remark ?? "")
+    const source = recharge ?? duplicateFrom
+    const nowInput = nowLocalInput()
+    if (source) {
+      setPlatform(source.platform)
+      setAccountLabel(source.accountLabel ?? "")
+      setAmount(String(source.amount ?? 0))
+      setCreditAmount(source.creditAmount == null ? "" : String(source.creditAmount))
+      setCreditCurrency(source.creditCurrency || "USD")
+      setPaidTime(recharge ? datetimeInputValue(recharge.paidTime) || nowInput : nowInput)
+      setChannel(source.paymentChannel ?? "")
+      setTransactionNo(recharge ? (recharge.transactionNo ?? "") : "")
+      setStatus(source.status)
+      setSettlementType(source.settlementType ?? "PREPAID")
+      setSettlementMonth(recharge ? (recharge.settlementMonth ?? "") : nowInput.slice(0, 7))
+      setRemark(source.remark ?? "")
       return
     }
-    const nowInput = nowLocalInput()
     setPlatform("")
     setAccountLabel("")
     setAmount("")
@@ -86,7 +89,7 @@ export function RelayFormDialog({
     setSettlementType("PREPAID")
     setSettlementMonth(nowInput.slice(0, 7))
     setRemark("")
-  }, [open, recharge])
+  }, [open, recharge, duplicateFrom])
 
   const unitCost = useMemo(() => {
     const paid = toNumber(amount)
