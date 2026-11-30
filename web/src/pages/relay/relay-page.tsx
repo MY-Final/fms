@@ -49,7 +49,8 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { dateRangeFromUrl } from "@/lib/date-range"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { RelayFormDialog } from "@/pages/relay/relay-form-dialog"
 import { RelaySettleDialog } from "@/pages/relay/relay-settle-dialog"
@@ -81,7 +82,7 @@ export function RelayPage() {
   const [status, setStatus] = useState(() => searchParams.get("status") ?? "")
   const [platform, setPlatform] = useState("")
   const [settlementType, setSettlementType] = useState("")
-  const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
+  const [dateRange, setDateRange] = useState<DateRangeValue>(dateRangeFromUrl)
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(20)
   const [formOpen, setFormOpen] = useState(false)

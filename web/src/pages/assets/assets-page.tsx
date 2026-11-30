@@ -53,6 +53,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { dateRangeFromUrl } from "@/lib/date-range"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { useAuth } from "@/lib/auth"
@@ -84,7 +85,7 @@ export function AssetsPage() {
   const [locationId, setLocationId] = useState(() => searchParams.get("location") ?? "")
   const [kind, setKind] = useState(() => searchParams.get("kind") ?? "")
   const [status, setStatus] = useState(() => searchParams.get("status") ?? "")
-  const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
+  const [dateRange, setDateRange] = useState<DateRangeValue>(dateRangeFromUrl)
   const [sort, setSort] = useState(() => searchParams.get("sort") ?? "createTime:desc")
   const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get("page")) || 1))
   const [size, setSize] = useState(PAGE_SIZE)

@@ -52,7 +52,8 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { dateRangeFromUrl } from "@/lib/date-range"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { BillFormDialog } from "@/pages/bills/bill-form-dialog"
 import { BillPayDialog } from "@/pages/bills/bill-pay-dialog"
@@ -84,7 +85,7 @@ export function BillsPage() {
   }, [searchParams])
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [status, setStatus] = useState("")
-  const [itemRange, setItemRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
+  const [itemRange, setItemRange] = useState<DateRangeValue>(dateRangeFromUrl)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<BillItemVO | null>(null)
   const [payOpen, setPayOpen] = useState(false)
@@ -93,7 +94,7 @@ export function BillsPage() {
   const [paymentKeyword, setPaymentKeyword] = useState("")
   const debouncedPaymentKeyword = useDebouncedValue(paymentKeyword, 350)
   const [paymentBill, setPaymentBill] = useState("")
-  const [paymentRange, setPaymentRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
+  const [paymentRange, setPaymentRange] = useState<DateRangeValue>(dateRangeFromUrl)
 
   const canAdd = hasPermission(permissionCodes.billAdd)
   const canEdit = hasPermission(permissionCodes.billEdit)

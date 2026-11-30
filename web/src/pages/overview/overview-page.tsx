@@ -20,6 +20,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
 
 import { fetchAssetPage, fetchAssetStats } from "@/api/asset"
 import { fetchBills } from "@/api/bill"
+import { fetchTimeline } from "@/api/calendar"
 import { fetchOperationLogs } from "@/api/log"
 import { fetchShoppingItems } from "@/api/shopping"
 import { fetchSubscriptionStats } from "@/api/subscription"
@@ -38,10 +39,15 @@ import {
   numeric,
   permissionCodes,
   subscriptionStatusLabels,
+  timelineKindLabels,
+  timelineModuleColors,
+  timelineModuleLabels,
+  timelineUpcomingKinds,
 } from "@/lib/constants"
 import { useDictionary } from "@/lib/dict"
-import { daysUntil, dueLabel, formatMoney } from "@/lib/format"
+import { daysUntil, dueLabel, formatMoney, todayIso } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import type { TimelineEvent } from "@/types/calendar"
 
 const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]
 
@@ -86,12 +92,26 @@ export function OverviewPage() {
     queryFn: () => fetchOperationLogs({ current: 1, size: 6 }),
     enabled: canLogs,
   })
+  // 未来 7 天的跨模块待关注事件（会员到期、账单应还、复诊、保修/权益到期等）
+  const upcomingQuery = useQuery({
+    queryKey: ["overview", "timeline", "upcoming"],
+    queryFn: () => {
+      const start = todayIso()
+      const end = new Date()
+      end.setDate(end.getDate() + 7)
+      const offset = end.getTimezoneOffset() * 60_000
+      return fetchTimeline({ startDate: start, endDate: new Date(end.getTime() - offset).toISOString().slice(0, 10) })
+    },
+  })
 
   const assetStats = assetStatsQuery.data
   const subscriptionStats = subscriptionStatsQuery.data
   const shoppingTodos = shoppingQuery.data ?? []
   const bills = billsQuery.data ?? []
   const logs = logsQuery.data?.records ?? []
+  const upcomingEvents: TimelineEvent[] = (upcomingQuery.data?.items ?? [])
+    .filter((event) => !event.past && timelineUpcomingKinds.has(event.kind))
+    .slice(0, 8)
   const dueBills = bills.filter((bill) => {
     const days = daysUntil(bill.nextDueDate)
     return days != null && days <= 7
@@ -300,6 +320,64 @@ export function OverviewPage() {
           })}
         </div>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>未来 7 天待关注</CardTitle>
+            <div className="mt-1 text-[11px] text-muted-foreground">
+              会员到期、账单应还、复诊、保修与权益到期等跨模块事件
+            </div>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => navigate("/calendar")}>
+            查看日历 <ArrowRight />
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {upcomingQuery.isLoading ? (
+            <div className="grid gap-3">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <Skeleton key={index} className="h-9 w-full" />
+              ))}
+            </div>
+          ) : upcomingEvents.length === 0 ? (
+            <EmptyState
+              icon={CalendarClock}
+              title="未来 7 天没有待关注事件"
+              description="会员续费、账单还款、复诊与资产到期前会出现在这里。"
+            />
+          ) : (
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {upcomingEvents.map((event) => (
+                <button
+                  key={`${event.sourceId}-${event.kind}`}
+                  type="button"
+                  onClick={() => navigate(event.linkPath)}
+                  className="flex items-center gap-2.5 rounded-lg border border-border/60 px-3 py-2 text-left transition hover:border-primary/40 hover:bg-primary/[0.04]"
+                >
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ background: timelineModuleColors[event.module] }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[12px] font-medium text-foreground">{event.title}</div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                      <span style={{ color: timelineModuleColors[event.module] }}>
+                        {timelineModuleLabels[event.module]}
+                      </span>
+                      <span className="text-border">·</span>
+                      <span>{timelineKindLabels[event.kind] ?? event.kind}</span>
+                    </div>
+                  </div>
+                  <Badge variant={event.date <= todayIso() ? "warning" : "muted"}>
+                    {event.date === todayIso() ? "今天" : `${daysUntil(event.date) ?? ""} 天`}
+                  </Badge>
+                </button>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 xl:grid-cols-12">
         <Card className="xl:col-span-8">

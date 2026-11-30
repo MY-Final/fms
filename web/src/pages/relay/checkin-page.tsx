@@ -32,7 +32,8 @@ import {
   syncSiteCheckins,
 } from "@/api/relay"
 import { useConfirm } from "@/components/shared/confirm-dialog"
-import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
@@ -87,7 +88,7 @@ export function CheckinPage() {
   const [keyword, setKeyword] = useState("")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [siteName, setSiteName] = useState("")
-  const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
+  const [dateRange, setDateRange] = useState<DateRangeValue>(dateRangeFromUrl)
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(20)
   const [formOpen, setFormOpen] = useState(false)

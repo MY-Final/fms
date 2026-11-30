@@ -53,7 +53,8 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
-import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
+import { dateRangeFromUrl } from "@/lib/date-range"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { SubscriptionDetailDialog } from "@/pages/subscriptions/subscription-detail-dialog"
@@ -107,7 +108,7 @@ export function SubscriptionsPage() {
   const [paymentKeyword, setPaymentKeyword] = useState("")
   const debouncedPaymentKeyword = useDebouncedValue(paymentKeyword, 350)
   const [paymentSubscription, setPaymentSubscription] = useState("")
-  const [paymentRange, setPaymentRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
+  const [paymentRange, setPaymentRange] = useState<DateRangeValue>(dateRangeFromUrl)
   const [paymentPage, setPaymentPage] = useState(1)
   const [paymentSize, setPaymentSize] = useState(20)
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
