@@ -79,6 +79,8 @@ go vet ./...
 ```
 cmd/api                 启动入口（HTTP + 定时任务 + 优雅退出）
 internal/common         统一响应、错误码、ID/Decimal/时间、auth、trace、tenant scope
+internal/common/search      全局搜索条目结构
+internal/common/timeline    跨模块日程联动的事件结构
 internal/platform       MySQL / Redis / MinIO / Resend
 internal/model          全部 GORM 模型（集中定义，配合 SoftDeleteTables / IgnoreTables）
 internal/auth           登录、切租户、注册、找回密码、邀请接受
@@ -86,7 +88,7 @@ internal/tenant         成员、角色、邀请、租户初始化
 internal/asset          资产、分类、位置、流水、附件、分片上传
 internal/subscription   订阅、缴费、汇率、统计
 internal/note           笔记
-internal/calendar       日程/任务
+internal/calendar       日程、任务、跨模块日程联动聚合
 internal/shopping       购物/补货清单
 internal/bill           周期账单/缴费
 internal/medical        就诊、用药/体检记录、医疗费用
@@ -115,7 +117,7 @@ web                     React 19 + shadcn/ui 前端
 `web/` 是全新的 React 前端，替换旧 Vue 应用但完全复用 `/api/v1` 契约。
 
 - 技术栈：Vite 8、React 19、TypeScript 6、React Router 7、TanStack Query 5、Tailwind CSS 4、Radix UI、shadcn 风格组件、Recharts、sonner。
-- 页面：登录/注册/邀请/找回密码、空间选择、概览、资产（含分类位置、流水、附件分片上传）、订阅与缴费、记事本、日程与任务、购物清单、周期账单、医疗就诊、中转充值、通知中心、回收站、成员/角色/邀请、字典、邮件与通知设置、数据管理（导入导出/全量备份）、操作/登录日志；全局搜索通过命令面板（⌘/Ctrl+K）触发。
+- 页面：登录/注册/邀请/找回密码、空间选择、概览（含未来 7 天待关注）、资产（含分类位置、流水、附件分片上传）、订阅与缴费、记事本、日程（业务事件联动）、日程任务、购物清单、周期账单、医疗就诊、中转充值、通知中心、回收站、成员/角色/邀请、字典、邮件与通知设置、数据管理（导入导出/全量备份）、操作/登录日志；全局搜索通过命令面板（⌘/Ctrl+K）触发。
 - 权限：导航和操作按钮按后端返回的权限码隐藏；401 自动跳登录，403 显示后端消息；所有写操作成功后失效相关查询。
 - 数据规则与后端一致：ID 为字符串、金额/数量/汇率为 number、日期 `yyyy-MM-dd`、时间 `yyyy-MM-dd HH:mm:ss`。
 
@@ -128,6 +130,18 @@ pnpm preview    # 构建产物预览
 ```
 
 生产部署时把 `dist/` 交给 Nginx 等静态服务器，并将 `/api/v1` 反向代理到 Go 服务；也可以直接把 `VITE_API_BASE` 设为完整后端地址后重新构建。
+
+## 日程联动
+
+日历页不只显示自己建的日程/任务，还会把各模块带日期的事件聚合到一起：
+
+- 接口：`GET /api/v1/calendar/timeline?startDate=&endDate=`（复用 `calendar:item:query` 权限）。
+- 覆盖：医疗（就诊/复诊/体重记录/身材目标/家庭成员生日）、会员订阅（到期/续费缴费）、周期账单（应还/已还款）、中转充值（充值/结算）、站点经营（收入到账/签到奖励/成本缴费/成本到期）、资产（购入/保修到期/权益到期）、购物清单（已购买/已入库）。
+- 实现：`internal/common/timeline` 定义统一事件结构，各模块在 `internal/<module>/timeline.go` 里实现 Collector，`internal/calendar/timeline.go` 聚合。**纯读取、不写库、不需要迁移**，源数据删除后日历上自动消失。
+- 权限：每个模块按自己的查询权限单独校验，没有权限的模块直接不返回，不会越权看到数据；医疗就诊 additionally 沿用原有的隐私隔离规则。
+- 前端：日历月视图与当日详情合并展示，可按模块筛选，事件可跳转来源页面，也可一键「转为日程/任务」（标题、日期、颜色预填，保存后就是普通日程条目）。概览页另有「未来 7 天待关注」卡片。
+- 限制：单次查询跨度不超过一年，聚合结果上限 1000 条，每个模块单次最多 300 条。
+- 到期/应还前的多渠道提醒沿用通知中心（`NotifyDailyReminders`，每天 09:00，提前天数在通知设置里配置），不需要额外开发。
 
 ## 前端联调检查
 
