@@ -19,6 +19,8 @@ import type {
   SiteRevenueStatsVO,
   SiteRevenueVO,
   CustomerPageVO,
+  CustomerProfilePayload,
+  CustomerProfileVO,
   CustomerQuery,
 } from '@/types/relay'
 
@@ -122,3 +124,15 @@ export const upsertRelayInventory = (payload: import("@/types/relay").InventoryU
   api.put<void>("/relay/inventory", payload)
 export const fetchRelayCustomers = (query: CustomerQuery) =>
   api.get<CustomerPageVO>('/relay/revenues/customers', { params: query })
+
+export const fetchCustomerProfiles = () =>
+  api.get<CustomerProfileVO[]>('/relay/revenues/customers/profiles')
+
+export const createCustomerProfile = (payload: CustomerProfilePayload) =>
+  api.post<string>('/relay/revenues/customers/profiles', payload)
+
+export const updateCustomerProfile = (id: string, payload: CustomerProfilePayload) =>
+  api.put<string>(`/relay/revenues/customers/profiles/${id}`, payload)
+
+export const deleteCustomerProfile = (id: string) =>
+  api.delete<void>(`/relay/revenues/customers/profiles/${id}`)

@@ -2,7 +2,12 @@ import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 
-import { createSiteRevenue, fetchSiteRevenueSites, updateSiteRevenue } from "@/api/relay"
+import {
+  createSiteRevenue,
+  fetchCustomerProfiles,
+  fetchSiteRevenueSites,
+  updateSiteRevenue,
+} from "@/api/relay"
 import { Autocomplete } from "@/components/shared/autocomplete"
 import { DateTimePicker } from "@/components/shared/date-picker"
 import { Field, FormGrid } from "@/components/shared/form"
@@ -50,6 +55,14 @@ export function RevenueFormDialog({
   const [siteName, setSiteName] = useState("kunrouter")
   const [source, setSource] = useState<SiteRevenueSource>("topup")
   const [customerName, setCustomerName] = useState("")
+  const profilesQuery = useQuery({ queryKey: ["customer-profiles"], queryFn: fetchCustomerProfiles })
+  const customerOptions = (profilesQuery.data ?? []).map((profile) => ({
+    value: profile.name,
+    label:
+      profile.aliases.length > 0
+        ? `${profile.name}（${profile.aliases.join(" / ")}）`
+        : profile.name,
+  }))
   const [amount, setAmount] = useState("")
   const [quotaAmount, setQuotaAmount] = useState("")
   const [quotaCurrency, setQuotaCurrency] = useState("🥚")
@@ -172,10 +185,11 @@ export function RevenueFormDialog({
               </SelectContent>
             </Select>
           </Field>
-          <Field label="下单用户 / 客户">
-            <Input
+          <Field label="下单用户 / 客户" hint="可从客户档案中选择">
+            <Autocomplete
               value={customerName}
-              onChange={(event) => setCustomerName(event.target.value)}
+              onChange={setCustomerName}
+              options={customerOptions}
               placeholder="username 或 UID"
             />
           </Field>

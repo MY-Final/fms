@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "react-router-dom"
 import { CircleDollarSign, Coins, SearchX, UserRound, Users } from "lucide-react"
 
@@ -28,16 +28,21 @@ import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
+import { CustomerProfileDialog } from "@/pages/relay/customer-profile-dialog"
 import { formatDateTime, formatMoney } from "@/lib/format"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import type { CustomerVO } from "@/types/relay"
 
 export function CustomersPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [keyword, setKeyword] = useState("")
   const debouncedKeyword = useDebouncedValue(keyword, 300)
   const [siteName, setSiteName] = useState("")
   const [onlyWithPending, setOnlyWithPending] = useState(false)
+  const [tag, setTag] = useState("")
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [profileCustomer, setProfileCustomer] = useState<CustomerVO | null>(null)
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(20)
 
@@ -45,7 +50,7 @@ export function CustomersPage() {
   const sites = sitesQuery.data ?? []
 
   const customersQuery = useQuery({
-    queryKey: ["relay-customers", page, size, debouncedKeyword, siteName, onlyWithPending],
+    queryKey: ["relay-customers", page, size, debouncedKeyword, siteName, onlyWithPending, tag],
     queryFn: () =>
       fetchRelayCustomers({
         current: page,
@@ -53,13 +58,14 @@ export function CustomersPage() {
         keyword: debouncedKeyword || undefined,
         siteName: siteName || undefined,
         onlyWithPending: onlyWithPending || undefined,
+        tag: tag || undefined,
       }),
     placeholderData: (previous) => previous,
   })
 
   const data = customersQuery.data
   const customers = data?.customers ?? []
-  const hasFilter = Boolean(keyword || siteName || onlyWithPending)
+  const hasFilter = Boolean(keyword || siteName || onlyWithPending || tag)
 
   const summary = useMemo(
     () => [
@@ -146,6 +152,27 @@ export function CustomersPage() {
         >
           <CircleDollarSign /> 只看待收款
         </Button>
+        {(data?.tags?.length ?? 0) > 0 && (
+          <Select
+            value={tag || "all"}
+            onValueChange={(value) => {
+              setTag(value === "all" ? "" : value)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="w-[140px]">
+              <SelectValue placeholder="全部标签" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部标签</SelectItem>
+              {data?.tags.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {item}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {hasFilter && (
           <Button
             variant="ghost"
@@ -154,6 +181,7 @@ export function CustomersPage() {
               setKeyword("")
               setSiteName("")
               setOnlyWithPending(false)
+              setTag("")
               setPage(1)
             }}
           >
@@ -203,9 +231,21 @@ export function CustomersPage() {
                     onClick={() => openRevenues(customer)}
                   >
                     <TableCell className="pl-4">
-                      <div className="text-[13px] font-medium">{customer.customerName}</div>
-                      <div className="mt-0.5 text-[10px] text-muted-foreground">
-                        首次 {customer.firstOrderAt ? formatDateTime(customer.firstOrderAt) : "—"}
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[13px] font-medium">{customer.customerName}</span>
+                        {customer.aliases.length > 0 && (
+                          <span className="text-[10px] text-muted-foreground">
+                            +{customer.aliases.length} 别名
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+                        <span>首次 {customer.firstOrderAt ? formatDateTime(customer.firstOrderAt) : "—"}</span>
+                        {customer.tags.map((item) => (
+                          <Badge key={item} variant="info">
+                            {item}
+                          </Badge>
+                        ))}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -251,16 +291,29 @@ export function CustomersPage() {
                         : "—"}
                     </TableCell>
                     <TableCell className="pr-4 text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          openRevenues(customer)
-                        }}
-                      >
-                        流水
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setProfileCustomer(customer)
+                            setProfileOpen(true)
+                          }}
+                        >
+                          档案
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            openRevenues(customer)
+                          }}
+                        >
+                          流水
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -280,6 +333,13 @@ export function CustomersPage() {
           </>
         )}
       </Card>
+
+      <CustomerProfileDialog
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        customer={profileCustomer}
+        onSaved={() => void queryClient.invalidateQueries({ queryKey: ["relay-customers"] })}
+      />
     </div>
   )
 }

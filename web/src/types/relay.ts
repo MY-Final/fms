@@ -332,6 +332,9 @@ export interface InventoryUpsertPayload {
 /** 客户台账：按 customer_name 聚合 */
 export interface CustomerVO {
   customerName: string
+  aliases: string[]
+  tags: string[]
+  profileId: string | null
   siteNames: string[]
   revenueCount: number
   totalAmount: number
@@ -356,6 +359,23 @@ export interface CustomerPageVO {
   silentCount: number
   totalRevenue: number
   totalPending: number
+  tags: string[]
+}
+
+export interface CustomerProfileVO {
+  id: string
+  name: string
+  aliases: string[]
+  tags: string[]
+  remark: string | null
+  status: number
+}
+
+export interface CustomerProfilePayload {
+  name: string
+  aliases: string[]
+  tags: string[]
+  remark: string
 }
 
 export interface CustomerQuery {
@@ -364,4 +384,5 @@ export interface CustomerQuery {
   keyword?: string
   siteName?: string
   onlyWithPending?: boolean
+  tag?: string
 }

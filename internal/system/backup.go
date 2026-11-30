@@ -38,6 +38,7 @@ var backupTenantTables = []string{
 	"site_checkin_reward",
 	"site_operating_cost",
 	"relay_platform_inventory",
+	"relay_customer",
 	"medical_member",
 	"medical_visit",
 	"medical_expense",

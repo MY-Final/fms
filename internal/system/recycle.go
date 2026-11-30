@@ -46,6 +46,7 @@ var recycleTables = []RecycleTable{
 	{Name: "site_revenue", Label: "站点收入", TitleExpr: "site_name", SubtitleExpr: "IFNULL(trade_no, '')", QueryPerm: "relay:revenue:query", RestoreOrder: 20},
 	{Name: "site_checkin_reward", Label: "签到奖励", TitleExpr: "site_name", SubtitleExpr: "CAST(checkin_date AS CHAR)", QueryPerm: "relay:checkin:query", RestoreOrder: 20},
 	{Name: "site_operating_cost", Label: "运营成本", TitleExpr: "name", SubtitleExpr: "IFNULL(provider, '')", QueryPerm: "relay:cost:query", RestoreOrder: 20},
+	{Name: "relay_customer", Label: "客户档案", TitleExpr: "name", SubtitleExpr: "IFNULL(tags, '')", QueryPerm: "relay:revenue:query", RestoreOrder: 20},
 	{Name: "relay_platform_inventory", Label: "平台库存", TitleExpr: "platform", SubtitleExpr: "credit_currency", QueryPerm: "relay:recharge:query", RestoreOrder: 20},
 	{Name: "medical_visit", Label: "就诊记录", TitleExpr: "hospital", SubtitleExpr: "CONCAT(visit_date, ' ', IFNULL(department, ''))", QueryPerm: "medical:visit:query", RestoreOrder: 20},
 	{Name: "medical_body_goal", Label: "身材目标", TitleExpr: "CONCAT('身材目标 #', member_id)", SubtitleExpr: "''", QueryPerm: "medical:body:query", RestoreOrder: 20},

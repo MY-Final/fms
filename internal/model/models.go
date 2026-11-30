@@ -577,6 +577,19 @@ type SiteRevenue struct {
 
 func (SiteRevenue) TableName() string { return "site_revenue" }
 
+// RelayCustomer 客户档案：把收入里同一客户的不同写法归并到一个主名下。
+type RelayCustomer struct {
+	Base
+	TenantID int64   `gorm:"column:tenant_id"`
+	Name     string  `gorm:"column:name"`
+	Aliases  *string `gorm:"column:aliases"`
+	Tags     *string `gorm:"column:tags"`
+	Remark   *string `gorm:"column:remark"`
+	Status   int8    `gorm:"column:status"`
+}
+
+func (RelayCustomer) TableName() string { return "relay_customer" }
+
 type SiteCheckinReward struct {
 	Base
 	TenantID      int64               `gorm:"column:tenant_id"`
