@@ -673,7 +673,7 @@ function CostDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-4 sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader className="border-b border-border pb-4">
           <div className="flex flex-wrap items-center gap-2 pr-6">
             <CostTypeBadge type={item.costType} />
