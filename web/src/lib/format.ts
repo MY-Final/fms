@@ -5,6 +5,16 @@ const currencyFormatter = new Intl.NumberFormat("zh-CN", {
   maximumFractionDigits: 2,
 })
 
+// 非 ISO 货币代码（例如把「🥚」当计量单位填进 currency 字段）不能交给 Intl，
+// 退化成「数字 + 原文」，既能正常展示也不会抛 RangeError。
+const plainTwoDecimals = new Intl.NumberFormat("zh-CN", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+const isoCurrencyPattern = /^[A-Za-z]{3}$/
+const currencyFormatters = new Map<string, Intl.NumberFormat>()
+
 const compactFormatter = new Intl.NumberFormat("zh-CN", {
   notation: "compact",
   maximumFractionDigits: 1,
@@ -14,15 +24,27 @@ const numberFormatter = new Intl.NumberFormat("zh-CN", {
   maximumFractionDigits: 3,
 })
 
+function currencyFormatterFor(code: string) {
+  const upper = code.toUpperCase()
+  let formatter = currencyFormatters.get(upper)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat("zh-CN", {
+      style: "currency",
+      currency: upper,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+    currencyFormatters.set(upper, formatter)
+  }
+  return formatter
+}
+
 export function formatMoney(value: number | string | null | undefined, currency = "CNY") {
   const amount = toNumber(value)
-  if (currency === "CNY") return currencyFormatter.format(amount)
-  return new Intl.NumberFormat("zh-CN", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)
+  const code = (currency ?? "").trim()
+  if (!code || code.toUpperCase() === "CNY") return currencyFormatter.format(amount)
+  if (!isoCurrencyPattern.test(code)) return `${plainTwoDecimals.format(amount)} ${code}`
+  return currencyFormatterFor(code).format(amount)
 }
 
 export function formatAmount(value: number | string | null | undefined) {
