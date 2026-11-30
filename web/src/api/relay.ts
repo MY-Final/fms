@@ -18,6 +18,8 @@ import type {
   SiteRevenueQuery,
   SiteRevenueStatsVO,
   SiteRevenueVO,
+  CustomerPageVO,
+  CustomerQuery,
 } from '@/types/relay'
 
 export const fetchRelayRechargePage = (query: RelayRechargeQuery) =>
@@ -118,3 +120,5 @@ export const fetchRelayInventory = () =>
 
 export const upsertRelayInventory = (payload: import("@/types/relay").InventoryUpsertPayload) =>
   api.put<void>("/relay/inventory", payload)
+export const fetchRelayCustomers = (query: CustomerQuery) =>
+  api.get<CustomerPageVO>('/relay/revenues/customers', { params: query })

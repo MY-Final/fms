@@ -25,6 +25,7 @@ import { BodyMetricsPage } from "@/pages/medical/body-metrics-page"
 import { MedicalMembersPage } from "@/pages/medical/medical-members-page"
 import { MedicalVisitsPage } from "@/pages/medical/medical-visits-page"
 import { RelayPage } from "@/pages/relay/relay-page"
+import { CustomersPage } from "@/pages/relay/customers-page"
 import { RevenuePage } from "@/pages/relay/revenue-page"
 import { CheckinPage } from "@/pages/relay/checkin-page"
 import { CostPage } from "@/pages/relay/cost-page"
@@ -139,6 +140,7 @@ export default function App() {
                 <Route path="relay/recharges" element={<RelayPage />} />
                 <Route path="relay/dashboard" element={<BusinessDashboardPage />} />
                 <Route path="relay/revenues" element={<RevenuePage />} />
+                <Route path="relay/customers" element={<CustomersPage />} />
                 <Route path="relay/checkins" element={<CheckinPage />} />
                 <Route path="relay/costs" element={<CostPage />} />
                 <Route path="members" element={<MembersPage />} />

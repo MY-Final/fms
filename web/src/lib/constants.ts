@@ -22,6 +22,7 @@ import {
   Stethoscope,
   Tags,
   Trash2,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react"
@@ -85,6 +86,7 @@ export const navGroups: NavGroup[] = [
       { label: "经营看板", to: "/relay/dashboard", icon: LineChart, permission: "relay:revenue:query" },
       { label: "中转充值", to: "/relay/recharges", icon: Coins, permission: "relay:recharge:query" },
       { label: "站点收入", to: "/relay/revenues", icon: CircleDollarSign, permission: "relay:revenue:query" },
+      { label: "客户台账", to: "/relay/customers", icon: Users, permission: "relay:revenue:query" },
       { label: "签到奖励", to: "/relay/checkins", icon: Gift, permission: "relay:checkin:query" },
       { label: "运营成本", to: "/relay/costs", icon: Server, permission: "relay:cost:query" },
     ],

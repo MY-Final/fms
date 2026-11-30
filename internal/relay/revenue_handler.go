@@ -30,6 +30,7 @@ func (h *RevenueHandler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.GET("", query, h.Page)
 	group.GET("/stats", query, h.Stats)
 	group.GET("/sites", query, h.Sites)
+	group.GET("/customers", query, h.Customers)
 	group.POST("", add, h.Create)
 	group.PUT("/:id", edit, h.Update)
 	group.DELETE("/:id", deletePerm, h.Delete)
@@ -124,12 +125,14 @@ func (h *RevenueHandler) parseQuery(c *gin.Context) (RevenueQueryDTO, bool) {
 		Source:        c.Query("source"),
 		SiteName:      c.Query("siteName"),
 		PaymentMethod: c.Query("paymentMethod"),
+		CustomerName:  c.Query("customerName"),
 	}
 	if !web.Validate(web.Failer(c),
 		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
 		func() string { return web.MaxLen(query.Status, 16, "收款状态不合法") },
 		func() string { return web.MaxLen(query.Source, 32, "收入来源不合法") },
 		func() string { return web.MaxLen(query.SiteName, 100, "站点名称最多 100 个字符") },
+		func() string { return web.MaxLen(query.CustomerName, 100, "客户名最多 100 个字符") },
 		func() string { return web.MaxLen(query.PaymentMethod, 32, "支付方式最多 32 个字符") },
 	) {
 		return query, false
@@ -181,4 +184,29 @@ func validateRevenue(c *gin.Context, dto RevenueCreateDTO) bool {
 		func() string { return web.MaxLen(dto.TradeNo, 128, "订单号最多 128 个字符") },
 		func() string { return web.MaxLen(dto.Remark, 500, "备注最多 500 个字符") },
 	)
+}
+
+// Customers 客户台账：按 customer_name 聚合收入与签到。
+func (h *RevenueHandler) Customers(c *gin.Context) {
+	page, ok := api.ParsePage(c)
+	if !ok {
+		return
+	}
+	query := CustomerQueryDTO{
+		Keyword:         c.Query("keyword"),
+		SiteName:        c.Query("siteName"),
+		OnlyWithPending: strings.EqualFold(c.Query("onlyWithPending"), "true"),
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
+		func() string { return web.MaxLen(query.SiteName, 100, "站点名最多 100 个字符") },
+	) {
+		return
+	}
+	result, err := h.svc.Customers(c.Request.Context(), page, query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
 }

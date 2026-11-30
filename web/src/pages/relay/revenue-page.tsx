@@ -8,6 +8,7 @@ import {
   RefreshCw,
   SearchX,
   Trash2,
+  X,
 } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
@@ -79,6 +80,7 @@ export function RevenuePage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
+  const [customerName, setCustomerName] = useState(() => searchParams.get("customer") ?? "")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [status, setStatus] = useState("")
   const [source, setSource] = useState("")
@@ -142,7 +144,7 @@ export function RevenuePage() {
     staleTime: 60_000,
   })
   const listQuery = useQuery({
-    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, siteName, dateRange.from, dateRange.to],
+    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, siteName, customerName, dateRange.from, dateRange.to],
     queryFn: () =>
       fetchSiteRevenuePage({
         current: page,
@@ -235,6 +237,19 @@ export function RevenuePage() {
               placeholder="搜索站点、用户、订单号或备注…"
               className="w-full sm:w-[260px]"
             />
+            {customerName && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setCustomerName("")
+                  setPage(1)
+                  setSearchParams({}, { replace: true })
+                }}
+              >
+                客户：{customerName} <X className="size-3.5" />
+              </Button>
+            )}
             <Select
               value={source || "all"}
               onValueChange={(value) => {

@@ -329,3 +329,39 @@ export interface InventoryUpsertPayload {
   lowThresholdCny?: number
   remark?: string
 }
+/** 客户台账：按 customer_name 聚合 */
+export interface CustomerVO {
+  customerName: string
+  siteNames: string[]
+  revenueCount: number
+  totalAmount: number
+  avgAmount: number
+  pendingAmount: number
+  pendingCount: number
+  checkinTimes: number
+  checkinQuota: number
+  checkinCurrency: string | null
+  firstOrderAt: string | null
+  lastOrderAt: string | null
+  silentDays: number
+}
+
+export interface CustomerPageVO {
+  customers: CustomerVO[]
+  total: number
+  current: number
+  size: number
+  customerCount: number
+  activeCount: number
+  silentCount: number
+  totalRevenue: number
+  totalPending: number
+}
+
+export interface CustomerQuery {
+  current?: number
+  size?: number
+  keyword?: string
+  siteName?: string
+  onlyWithPending?: boolean
+}

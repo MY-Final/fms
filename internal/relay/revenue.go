@@ -36,6 +36,7 @@ type RevenueQueryDTO struct {
 	Source        string    `json:"source"`
 	SiteName      string    `json:"siteName"`
 	PaymentMethod string    `json:"paymentMethod"`
+	CustomerName  string    `json:"customerName"`
 	FromDate      *api.Date `json:"fromDate"`
 	ToDate        *api.Date `json:"toDate"`
 }
@@ -97,6 +98,9 @@ func (s *RevenueService) Page(ctx context.Context, page api.PageQuery, query Rev
 	}
 	if site := strings.TrimSpace(query.SiteName); site != "" {
 		q = q.Where("site_name = ?", site)
+	}
+	if customer := strings.TrimSpace(query.CustomerName); customer != "" {
+		q = q.Where("customer_name = ?", customer)
 	}
 	if method := strings.TrimSpace(query.PaymentMethod); method != "" {
 		q = q.Where("payment_method = ?", method)
