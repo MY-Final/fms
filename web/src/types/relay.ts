@@ -127,6 +127,7 @@ export interface SiteRevenueQuery {
   status?: string
   source?: string
   siteName?: string
+  customerName?: string
   paymentMethod?: string
   fromDate?: string
   toDate?: string
@@ -156,6 +157,30 @@ export interface SiteCheckinStatsVO {
   monthCheckins: number
   recordCount: number
   lastCheckinDate: string | null
+}
+
+export interface SiteCheckinDetailVO {
+  id: string
+  siteName: string
+  checkinDate: string
+  checkinTime: string | null
+  username: string
+  upstreamUserId: number | null
+  quotaAmount: number
+  quotaCurrency: string
+  estimatedCost: number | null
+}
+
+export interface CheckinLeaderboardItemVO {
+  rank: number
+  username: string
+  siteName: string
+  checkinCount: number
+  totalQuota: number
+  totalEstimatedCost: number
+  lastCheckinTime: string | null
+  paidOrderCount: number
+  paidAmount: number
 }
 
 export interface SiteCheckinPayload {

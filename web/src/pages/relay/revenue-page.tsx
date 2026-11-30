@@ -122,6 +122,8 @@ export function RevenuePage() {
   useEffect(() => {
     const q = searchParams.get("q")
     if (q !== null) setKeyword(q)
+    const customer = searchParams.get("customer")
+    if (customer !== null) setCustomerName(customer)
   }, [searchParams])
 
   const statsQuery = useQuery({ queryKey: ["relay-revenue-stats"], queryFn: fetchSiteRevenueStats })
@@ -153,6 +155,7 @@ export function RevenuePage() {
         status: status || undefined,
         source: source || undefined,
         siteName: siteName || undefined,
+        customerName: customerName || undefined,
         fromDate: dateRange.from || undefined,
         toDate: dateRange.to || undefined,
       }),
