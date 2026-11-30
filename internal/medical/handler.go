@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"fms-go/internal/common/api"
+	"fms-go/internal/common/importer"
 	cauth "fms-go/internal/common/auth"
 	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
@@ -38,6 +39,8 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	visits.GET("", visitQuery, h.PageVisits)
 	visits.GET("/stats", visitQuery, h.VisitStats)
 	visits.GET("/export", visitQuery, h.ExportVisits)
+	visits.GET("/import/template", visitQuery, h.ImportTemplate)
+	visits.POST("/import", cauth.RequirePermission(h.db, "medical:visit:add"), h.ImportItems)
 	visits.POST("", cauth.RequirePermission(h.db, "medical:visit:add"), h.CreateVisit)
 	visits.PUT("/:id", cauth.RequirePermission(h.db, "medical:visit:edit"), h.UpdateVisit)
 	visits.DELETE("/:id", cauth.RequirePermission(h.db, "medical:visit:delete"), h.DeleteVisit)
@@ -437,4 +440,24 @@ func (h *Handler) DeleteBodyLog(c *gin.Context) {
 		return
 	}
 	api.OK(c, nil)
+}
+
+// ImportTemplate 输出就诊记录导入模板。
+func (h *Handler) ImportTemplate(c *gin.Context) {
+	headers, sample := BuildVisitImportTemplate()
+	importer.WriteTemplate(c, c.Query("format"), "medical-visit-import-template", "就诊记录导入模板", headers, sample)
+}
+
+// ImportItems 批量导入就诊记录。
+func (h *Handler) ImportItems(c *gin.Context) {
+	data, filename, ok := importer.ReadUpload(c)
+	if !ok {
+		return
+	}
+	res, err := h.visits.ImportVisits(c.Request.Context(), data, filename, c.PostForm("mode"), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, res)
 }

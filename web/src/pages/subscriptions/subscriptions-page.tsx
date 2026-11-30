@@ -1,17 +1,6 @@
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import {
-  CalendarClock,
-  CreditCard,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  ReceiptText,
-  RotateCw,
-  SearchX,
-  Trash2,
-  Eye,
-} from "lucide-react"
+import { CalendarClock, CreditCard, Eye, MoreHorizontal, Pencil, Plus, ReceiptText, RotateCw, SearchX, Trash2, Upload } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -51,6 +40,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
+import { ImportDialog } from "@/components/shared/import-dialog"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
@@ -114,6 +104,7 @@ export function SubscriptionsPage() {
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [editingPayment, setEditingPayment] = useState<SubscriptionPaymentVO | null>(null)
 
+  const [importOpen, setImportOpen] = useState(false)
   const canAdd = hasPermission(permissionCodes.subscriptionAdd)
   const canEdit = hasPermission(permissionCodes.subscriptionEdit)
   const canDelete = hasPermission(permissionCodes.subscriptionDelete)
@@ -240,12 +231,30 @@ export function SubscriptionsPage() {
         title="会员订阅"
         actions={
           canAdd ? (
-            <Button size="sm" onClick={openCreate}>
-              <Plus /> 新增订阅
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                <Upload /> 批量导入
+              </Button>
+              <Button size="sm" onClick={openCreate}>
+                <Plus /> 新增订阅
+              </Button>
+            </>
           ) : undefined
         }
       />
+
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="批量导入订阅"
+        description="支持 .xlsx 或 .csv 文件（最大 10MB，最多 5000 行）。导入只写订阅本身，不生成首期缴费记录。"
+        templateUrl="/subscription/items/import/template"
+        importUrl="/subscription/items/import"
+        templatePrefix="subscription-import-template"
+        successLabel="订阅"
+        onImported={() => void queryClient.invalidateQueries()}
+      />
+
 
       <SummaryStrip
         items={[

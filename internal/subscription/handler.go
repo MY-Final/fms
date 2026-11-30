@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"fms-go/internal/common/api"
+	"fms-go/internal/common/importer"
 	cauth "fms-go/internal/common/auth"
 	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
@@ -38,6 +39,8 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	items.GET("", itemQuery, h.PageItems)
 	items.GET("/stats", itemQuery, h.Stats)
 	items.GET("/export", itemQuery, h.ExportItems)
+	items.GET("/import/template", itemQuery, h.ImportTemplate)
+	items.POST("/import", itemAdd, h.ImportItems)
 	items.GET("/:id", itemQuery, h.Detail)
 	items.GET("/:id/payments", paymentQuery, h.ItemPayments)
 	items.POST("", itemAdd, h.CreateItem)
@@ -503,4 +506,24 @@ func feeValid(fee *decimal.Decimal) string {
 		return "手续费不能为负数"
 	}
 	return decimalDigits(fee, 10, 2, "手续费最多 10 位整数、2 位小数")
+}
+
+// ImportTemplate 输出订阅导入模板。
+func (h *Handler) ImportTemplate(c *gin.Context) {
+	headers, sample := BuildImportTemplate()
+	importer.WriteTemplate(c, c.Query("format"), "subscription-import-template", "订阅导入模板", headers, sample)
+}
+
+// ImportItems 批量导入订阅。
+func (h *Handler) ImportItems(c *gin.Context) {
+	data, filename, ok := importer.ReadUpload(c)
+	if !ok {
+		return
+	}
+	res, err := h.items.Import(c.Request.Context(), data, filename, c.PostForm("mode"), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, res)
 }

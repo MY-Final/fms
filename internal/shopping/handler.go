@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"fms-go/internal/common/api"
+	"fms-go/internal/common/importer"
 	cauth "fms-go/internal/common/auth"
 	"fms-go/internal/common/web"
 
@@ -29,6 +30,8 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	stockIn := cauth.RequirePermission(h.db, "shopping:item:edit", "asset:item:edit")
 	group.GET("", query, h.List)
 	group.GET("/suggestions", query, h.Suggestions)
+	group.GET("/import/template", query, h.ImportTemplate)
+	group.POST("/import", add, h.ImportItems)
 	group.POST("", add, h.Create)
 	group.PUT("/:id", edit, h.Update)
 	group.PUT("/:id/status", edit, h.UpdateStatus)
@@ -199,4 +202,24 @@ func quantityValid(value *decimal.Decimal) string {
 		return "数量必须大于 0"
 	}
 	return ""
+}
+
+// ImportTemplate 输出购物清单导入模板。
+func (h *Handler) ImportTemplate(c *gin.Context) {
+	headers, sample := BuildImportTemplate()
+	importer.WriteTemplate(c, c.Query("format"), "shopping-import-template", "购物清单导入模板", headers, sample)
+}
+
+// ImportItems 批量导入购物清单。
+func (h *Handler) ImportItems(c *gin.Context) {
+	data, filename, ok := importer.ReadUpload(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.Import(c.Request.Context(), data, filename, c.PostForm("mode"), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, res)
 }

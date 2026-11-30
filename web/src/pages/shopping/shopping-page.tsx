@@ -1,16 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import {
-  Check,
-  CheckCircle2,
-  MoreHorizontal,
-  PackageCheck,
-  Pencil,
-  Plus,
-  ShoppingCart,
-  Sparkles,
-  Trash2,
-} from "lucide-react"
+import { Check, CheckCircle2, MoreHorizontal, PackageCheck, Pencil, Plus, ShoppingCart, Sparkles, Trash2, Upload } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -37,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
+import { ImportDialog } from "@/components/shared/import-dialog"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
@@ -71,6 +62,7 @@ export function ShoppingPage() {
   const [quickQty, setQuickQty] = useState("1")
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
 
+  const [importOpen, setImportOpen] = useState(false)
   const canAdd = hasPermission(permissionCodes.shoppingAdd)
   const canEdit = hasPermission(permissionCodes.shoppingEdit)
   const canDelete = hasPermission(permissionCodes.shoppingDelete)
@@ -192,12 +184,30 @@ export function ShoppingPage() {
         title="购物清单"
         actions={
           canAdd ? (
-            <Button size="sm" onClick={openCreate}>
-              <Plus /> 新增物品
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                <Upload /> 批量导入
+              </Button>
+              <Button size="sm" onClick={openCreate}>
+                <Plus /> 新增物品
+              </Button>
+            </>
           ) : undefined
         }
       />
+
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="批量导入购物清单"
+        description="支持 .xlsx 或 .csv 文件（最大 10MB，最多 5000 行）。分类按名称匹配现有资产分类。"
+        templateUrl="/shopping/items/import/template"
+        importUrl="/shopping/items/import"
+        templatePrefix="shopping-import-template"
+        successLabel="购物条目"
+        onImported={() => void queryClient.invalidateQueries()}
+      />
+
 
       <SummaryStrip
         items={[

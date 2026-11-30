@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"fms-go/internal/common/api"
+	"fms-go/internal/common/importer"
 	cauth "fms-go/internal/common/auth"
 	"fms-go/internal/common/export"
 	"fms-go/internal/common/web"
@@ -30,6 +31,8 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	pay := cauth.RequirePermission(h.db, "bill:payment:add")
 	group.GET("", query, h.List)
 	group.GET("/export", query, h.Export)
+	group.GET("/import/template", query, h.ImportTemplate)
+	group.POST("/import", add, h.ImportItems)
 	group.POST("", add, h.Create)
 	group.PUT("/:id", edit, h.Update)
 	group.PUT("/:id/status", edit, h.UpdateStatus)
@@ -244,4 +247,24 @@ func validateBill(c *gin.Context, name, category string, amount *decimal.Decimal
 		func() string { return web.MaxLen(channel, 32, "缴费方式不合法") },
 		func() string { return web.MaxLen(remark, 500, "备注最多 500 个字符") },
 	)
+}
+
+// ImportTemplate 输出账单导入模板。
+func (h *Handler) ImportTemplate(c *gin.Context) {
+	headers, sample := BuildImportTemplate()
+	importer.WriteTemplate(c, c.Query("format"), "bill-import-template", "账单导入模板", headers, sample)
+}
+
+// ImportItems 批量导入周期账单。
+func (h *Handler) ImportItems(c *gin.Context) {
+	data, filename, ok := importer.ReadUpload(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.Import(c.Request.Context(), data, filename, c.PostForm("mode"), cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, res)
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarClock, CircleDollarSign, Lock, Pencil, Plus, ReceiptText, ShieldCheck, Stethoscope, Trash2 } from "lucide-react"
+import { CalendarClock, CircleDollarSign, Lock, Pencil, Plus, ReceiptText, ShieldCheck, Stethoscope, Trash2, Upload } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -27,6 +27,7 @@ import { DatePicker } from "@/components/shared/date-picker"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
+import { ImportDialog } from "@/components/shared/import-dialog"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { SummaryStrip } from "@/components/shared/summary-strip"
@@ -74,6 +75,7 @@ export function MedicalVisitsPage() {
   const confirm = useConfirm()
   const queryClient = useQueryClient()
 
+  const [importOpen, setImportOpen] = useState(false)
   const canAdd = hasPermission("medical:visit:add")
   const canEdit = hasPermission("medical:visit:edit")
   const canDelete = hasPermission("medical:visit:delete")
@@ -242,12 +244,29 @@ export function MedicalVisitsPage() {
         description="记录医院就诊诊断、医保与自付费用、商保报销进度及复诊日期。"
         actions={
           canAdd && (
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="mr-1.5 size-4" />
-              记一次就诊
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                <Upload /> 批量导入
+              </Button>
+              <Button size="sm" onClick={openCreate}>
+                <Plus className="mr-1.5 size-4" />
+                记一次就诊
+              </Button>
+            </>
           )
         }
+      />
+
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="批量导入就诊记录"
+        description="支持 .xlsx 或 .csv 文件（最大 10MB，最多 5000 行）。就诊人按姓名匹配健康档案成员，需先建档案。"
+        templateUrl="/medical/visits/import/template"
+        importUrl="/medical/visits/import"
+        templatePrefix="medical-visit-import-template"
+        successLabel="就诊记录"
+        onImported={() => void queryClient.invalidateQueries()}
       />
 
       <SummaryStrip

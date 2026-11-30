@@ -1,16 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import {
-  CalendarClock,
-  MoreHorizontal,
-  Pencil,
-  Play,
-  Plus,
-  ReceiptText,
-  SearchX,
-  Trash2,
-  Wallet,
-} from "lucide-react"
+import { CalendarClock, MoreHorizontal, Pencil, Play, Plus, ReceiptText, SearchX, Trash2, Upload, Wallet } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -50,6 +40,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
+import { ImportDialog } from "@/components/shared/import-dialog"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
@@ -96,6 +87,7 @@ export function BillsPage() {
   const [paymentBill, setPaymentBill] = useState("")
   const [paymentRange, setPaymentRange] = useState<DateRangeValue>(dateRangeFromUrl)
 
+  const [importOpen, setImportOpen] = useState(false)
   const canAdd = hasPermission(permissionCodes.billAdd)
   const canEdit = hasPermission(permissionCodes.billEdit)
   const canDelete = hasPermission(permissionCodes.billDelete)
@@ -198,12 +190,30 @@ export function BillsPage() {
         title="周期账单"
         actions={
           canAdd ? (
-            <Button size="sm" onClick={openCreate}>
-              <Plus /> 新增账单
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                <Upload /> 批量导入
+              </Button>
+              <Button size="sm" onClick={openCreate}>
+                <Plus /> 新增账单
+              </Button>
+            </>
           ) : undefined
         }
       />
+
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="批量导入账单"
+        description="支持 .xlsx 或 .csv 文件（最大 10MB，最多 5000 行）。下次到期为必填列，格式 yyyy-MM-dd。"
+        templateUrl="/bill/items/import/template"
+        importUrl="/bill/items/import"
+        templatePrefix="bill-import-template"
+        successLabel="账单"
+        onImported={() => void queryClient.invalidateQueries()}
+      />
+
 
       <SummaryStrip
         items={[
