@@ -33,6 +33,15 @@ import type { CalendarItemVO, CalendarItemPayload } from "@/types/calendar"
 
 const colors = ["#2563EB", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#64748B"]
 
+/** 从业务事件一键转为日程/任务时的预填内容 */
+export interface CalendarItemPrefill {
+  title: string
+  description?: string
+  date?: string
+  itemType?: "EVENT" | "TASK"
+  color?: string
+}
+
 type FormState = {
   itemType: "EVENT" | "TASK"
   title: string
@@ -63,6 +72,7 @@ export function CalendarItemDialog({
   item,
   defaultDate,
   defaultType = "EVENT",
+  prefill,
   onSaved,
 }: {
   open: boolean
@@ -70,6 +80,7 @@ export function CalendarItemDialog({
   item?: CalendarItemVO | null
   defaultDate?: string
   defaultType?: "EVENT" | "TASK"
+  prefill?: CalendarItemPrefill | null
   onSaved: () => void
 }) {
   const [form, setForm] = useState<FormState>(emptyForm)
@@ -92,14 +103,18 @@ export function CalendarItemDialog({
       })
       return
     }
-    const date = defaultDate ?? nowLocalInput().slice(0, 10)
+    const date = prefill?.date ?? defaultDate ?? nowLocalInput().slice(0, 10)
+    const itemType = prefill?.itemType ?? defaultType
     setForm({
       ...emptyForm,
-      itemType: defaultType,
-      startTime: `${date}T${defaultType === "TASK" ? "18:00" : "09:00"}`,
-      endTime: `${date}T${defaultType === "TASK" ? "19:00" : "10:00"}`,
+      itemType,
+      title: prefill?.title ?? "",
+      description: prefill?.description ?? "",
+      startTime: `${date}T${itemType === "TASK" ? "18:00" : "09:00"}`,
+      endTime: `${date}T${itemType === "TASK" ? "19:00" : "10:00"}`,
+      color: prefill?.color ?? colors[0],
     })
-  }, [open, item, defaultDate, defaultType])
+  }, [open, item, defaultDate, defaultType, prefill])
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }))

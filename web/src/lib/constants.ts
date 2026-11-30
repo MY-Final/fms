@@ -245,6 +245,62 @@ export const calendarPriorityLabels: Record<string, string> = {
   HIGH: "高",
 }
 
+/** 日程联动模块：中文名 + 主题色，日历格子与当日列表共用 */
+export const timelineModuleLabels: Record<string, string> = {
+  MEDICAL: "医疗健康",
+  SUBSCRIPTION: "会员订阅",
+  BILL: "周期账单",
+  RELAY: "中转充值",
+  SITE: "站点经营",
+  ASSET: "资产",
+  SHOPPING: "购物清单",
+}
+
+export const timelineModuleColors: Record<string, string> = {
+  MEDICAL: "#ec4899",
+  SUBSCRIPTION: "#8b5cf6",
+  BILL: "#f97316",
+  RELAY: "#0ea5e9",
+  SITE: "#14b8a6",
+  ASSET: "#eab308",
+  SHOPPING: "#64748b",
+}
+
+/** 事件类型中文名，用于当日详情列表 */
+export const timelineKindLabels: Record<string, string> = {
+  MEDICAL_VISIT: "就诊",
+  MEDICAL_FOLLOW_UP: "复诊",
+  MEDICAL_BODY: "体重记录",
+  MEDICAL_BODY_GOAL: "身材目标",
+  MEDICAL_BIRTHDAY: "生日",
+  SUBSCRIPTION_EXPIRE: "会员到期",
+  SUBSCRIPTION_PAYMENT: "续费缴费",
+  BILL_DUE: "账单应还",
+  BILL_PAYMENT: "已还款",
+  RELAY_RECHARGE: "中转充值",
+  RELAY_SETTLE: "充值结算",
+  SITE_REVENUE: "收入到账",
+  SITE_CHECKIN: "签到奖励",
+  SITE_COST_PAYMENT: "成本缴费",
+  SITE_COST_EXPIRE: "成本到期",
+  ASSET_PURCHASE: "资产购入",
+  ASSET_WARRANTY: "保修到期",
+  ASSET_EXPIRE: "权益到期",
+  SHOPPING_PURCHASED: "已购买",
+  SHOPPING_STOCKED: "已入库",
+}
+
+/** 待办类事件：需要提前关注的到期/应还 */
+export const timelineUpcomingKinds = new Set([
+  "MEDICAL_FOLLOW_UP",
+  "MEDICAL_BODY_GOAL",
+  "SUBSCRIPTION_EXPIRE",
+  "BILL_DUE",
+  "SITE_COST_EXPIRE",
+  "ASSET_WARRANTY",
+  "ASSET_EXPIRE",
+])
+
 export const dictTypeLabels: Record<string, string> = {
   subscription_vendor: "服务商",
   subscription_category: "订阅分类",
