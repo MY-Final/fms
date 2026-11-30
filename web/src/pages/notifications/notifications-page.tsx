@@ -721,7 +721,7 @@ function ReminderFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[540px]">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{editing ? "编辑自定义提醒" : "新建自定义提醒"}</DialogTitle>
           <DialogDescription>到点后自动写入站内收件箱，并按全局规则推送到外部渠道。</DialogDescription>

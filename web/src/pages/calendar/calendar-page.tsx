@@ -886,7 +886,7 @@ export function CalendarPage() {
       />
 
       <Dialog open={Boolean(selectedEvent)} onOpenChange={(open) => !open && setSelectedEvent(null)}>
-        <DialogContent className="sm:max-w-[440px]">
+        <DialogContent className="sm:max-w-md">
           {selectedEvent && (() => {
             const moduleColor = timelineModuleColors[selectedEvent.module] ?? "var(--primary)"
             const isUrgent = timelineUpcomingKinds.has(selectedEvent.kind) && !selectedEvent.past

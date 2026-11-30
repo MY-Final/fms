@@ -271,7 +271,7 @@ function InventoryEditDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px]">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>盘点上游库存 · {item.platform}</DialogTitle>
         </DialogHeader>
