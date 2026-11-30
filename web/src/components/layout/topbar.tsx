@@ -15,11 +15,19 @@ import {
   Sun,
   UserRound,
 } from "lucide-react"
-import { useLocation, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
 import { fetchInbox, fetchInboxUnreadCount, markInboxRead } from "@/api/notification"
 import { resolveNotificationTarget } from "@/pages/notifications/notifications-page"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -59,6 +67,7 @@ export function Topbar() {
   const navigate = useNavigate()
   const location = useLocation()
   const route = currentRoute(location.pathname)
+  const fromRoute = (location.state as { from?: { label: string; to: string } } | null)?.from
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
   const [inboxMenuOpen, setInboxMenuOpen] = useState(false)
@@ -129,11 +138,25 @@ export function Topbar() {
         </SheetContent>
       </Sheet>
 
-      <div className="hidden min-w-0 items-center gap-2 text-[12px] text-muted-foreground sm:flex">
-        <span className="truncate">{route.group}</span>
-        <span className="text-border">/</span>
-        <span className="truncate font-medium text-foreground">{route.item}</span>
-      </div>
+      <Breadcrumb className="hidden min-w-0 sm:block">
+        <BreadcrumbList>
+          {fromRoute && fromRoute.to !== location.pathname && (
+            <>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link to={fromRoute.to}>{fromRoute.label}</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+            </>
+          )}
+          <BreadcrumbItem className="truncate">{route.group}</BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage className="truncate">{route.item}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
 
       <div className="ml-auto flex items-center gap-1.5">
         <Button
