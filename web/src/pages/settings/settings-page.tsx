@@ -6,6 +6,7 @@ import {
   Database,
   KeyRound,
   Link2,
+  LogOut,
   Mail,
   MonitorSmartphone,
   RefreshCw,
@@ -21,7 +22,7 @@ import { toast } from "sonner"
 import { changePassword, fetchSessions, logoutOtherSessions, updateProfile } from "@/api/auth"
 import { fetchMailConfig, sendTestMail, updateMailConfig } from "@/api/mail"
 import { fetchSyncConfig, testSyncConfig, updateSyncConfig } from "@/api/relay"
-import { renameTenant } from "@/api/system"
+import { leaveTenant, renameTenant } from "@/api/system"
 import { NotificationSettings } from "@/pages/settings/notification-settings"
 import { DataManagementCard } from "@/pages/settings/data-management-card"
 import { Badge } from "@/components/ui/badge"
@@ -104,6 +105,23 @@ export function SettingsPage() {
 
   const queryClient = useQueryClient()
   const confirm = useConfirm()
+  const isCurrentOwner = user?.roles.includes("OWNER") ?? false
+  const leaveMutation = useMutation({
+    mutationFn: leaveTenant,
+    onSuccess: () => {
+      toast.success("已退出当前空间")
+      clearSession()
+      navigate("/login", { replace: true })
+    },
+  })
+  const handleLeave = async () => {
+    const ok = await confirm({
+      title: "退出当前空间？",
+      description: "退出后本机登录状态会被清除，需要重新登录并选择空间。",
+      confirmText: "退出空间",
+    })
+    if (ok) leaveMutation.mutate()
+  }
   const sessionsQuery = useQuery({ queryKey: ["auth", "sessions"], queryFn: fetchSessions })
   const sessions = sessionsQuery.data ?? []
   const otherSessions = sessions.filter((session) => !session.current)
@@ -343,6 +361,28 @@ export function SettingsPage() {
                     }}
                   >
                     查看我的空间
+                  </Button>
+                </div>
+
+                <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:col-span-2">
+                  <div className="flex items-center gap-2 text-[12px] font-medium">
+                    <LogOut className="size-4 text-destructive" />
+                    退出当前空间
+                  </div>
+                  <div className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                    {isCurrentOwner
+                      ? "你是当前空间的所有者，需要先在「成员与角色」里转让所有权，才能退出。"
+                      : "退出后会立即下线并回到空间选择页，之后可凭邀请重新加入。"}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 text-destructive hover:text-destructive"
+                    disabled={isCurrentOwner || leaveMutation.isPending}
+                    onClick={() => void handleLeave()}
+                  >
+                    <LogOut />
+                    {leaveMutation.isPending ? "退出中…" : "退出当前空间"}
                   </Button>
                 </div>
               </CardContent>

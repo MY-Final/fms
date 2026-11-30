@@ -14,6 +14,11 @@ export const fetchMembers = () => api.get<MemberVO[]>('/tenant/members')
 export const renameTenant = (tenantName: string) =>
   api.put<void>('/tenant/info', { tenantName })
 
+export const transferOwner = (userId: string) =>
+  api.put<void>('/tenant/owner', { userId })
+
+export const leaveTenant = () => api.delete<void>('/tenant/members/me')
+
 export const addMember = (payload: MemberAddPayload) =>
   api.post<void>('/tenant/members', payload)
 

@@ -36,6 +36,11 @@ type TenantInfoUpdateDTO struct {
 	TenantName string `json:"tenantName"`
 }
 
+// TransferOwnerDTO 转让空间所有权。
+type TransferOwnerDTO struct {
+	UserID *api.ID `json:"userId"`
+}
+
 type InviteVO struct {
 	ID         api.ID   `json:"id"`
 	InviteCode string   `json:"inviteCode"`

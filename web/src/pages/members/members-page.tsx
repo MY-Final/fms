@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Check,
   Copy,
+  Crown,
   ExternalLink,
   Link2,
   MoreHorizontal,
@@ -25,6 +26,7 @@ import {
   fetchRoles,
   removeMember,
   revokeInvite,
+  transferOwner,
   updateMemberRoles,
 } from "@/api/system"
 import { Badge } from "@/components/ui/badge"
@@ -76,7 +78,7 @@ import { formatDateTime } from "@/lib/format"
 import type { InviteVO, MemberVO, PermissionVO, RoleVO } from "@/types/system"
 
 export function MembersPage() {
-  const { user, hasPermission } = useAuth()
+  const { user, hasPermission, refresh: refreshSession } = useAuth()
   const confirm = useConfirm()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState("members")
@@ -126,6 +128,23 @@ export function MembersPage() {
       refresh()
     },
   })
+  const transferMutation = useMutation({
+    mutationFn: (userId: string) => transferOwner(userId),
+    onSuccess: async () => {
+      toast.success("所有权已转让")
+      refresh()
+      // 当前用户角色已变化，刷新会话里的权限
+      await refreshSession()
+    },
+  })
+  const handleTransfer = async (member: MemberVO) => {
+    const ok = await confirm({
+      title: `把空间所有权转让给「${member.nickname || member.username}」？`,
+      description: "转让后你会降为管理员，对方获得所有者权限，操作立即生效。",
+      confirmText: "确认转让",
+    })
+    if (ok) transferMutation.mutate(member.userId)
+  }
   const deleteRoleMutation = useMutation({
     mutationFn: deleteRole,
     onSuccess: () => {
@@ -252,6 +271,7 @@ export function MembersPage() {
                     )
                     const isSelf = member.userId === user?.userId
                     const canManage = !isOwner && (canMemberEdit || (canMemberDelete && !isSelf))
+                    const isCurrentOwner = user?.roles.includes("OWNER") ?? false
                     return (
                       <TableRow key={member.userId}>
                         <TableCell className="pl-4">
@@ -301,6 +321,14 @@ export function MembersPage() {
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem variant="destructive" onSelect={() => void handleRemove(member)}>
                                       <Trash2 /> 移除成员
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                                {isCurrentOwner && !isOwner && !isSelf && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onSelect={() => void handleTransfer(member)}>
+                                      <Crown /> 转让所有权
                                     </DropdownMenuItem>
                                   </>
                                 )}

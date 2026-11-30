@@ -5,6 +5,7 @@ import (
 
 	"fms-go/internal/common/api"
 	cauth "fms-go/internal/common/auth"
+	appErrors "fms-go/internal/common/errors"
 	"fms-go/internal/common/web"
 
 	"github.com/gin-gonic/gin"
@@ -12,16 +13,19 @@ import (
 )
 
 type Handler struct {
-	db      *gorm.DB
-	members *MemberService
-	roles   *RoleService
-	invites *InviteService
-	info    *InfoService
+	db        *gorm.DB
+	members   *MemberService
+	roles     *RoleService
+	invites   *InviteService
+	info      *InfoService
+	lifecycle *LifecycleService
+	store     *cauth.Store
 }
 
 func NewHandler(db *gorm.DB, members *MemberService, roles *RoleService, invites *InviteService,
-	info *InfoService) *Handler {
-	return &Handler{db: db, members: members, roles: roles, invites: invites, info: info}
+	info *InfoService, lifecycle *LifecycleService, store *cauth.Store) *Handler {
+	return &Handler{db: db, members: members, roles: roles, invites: invites,
+		info: info, lifecycle: lifecycle, store: store}
 }
 
 func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
@@ -37,6 +41,8 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	tenantEdit := cauth.RequirePermission(h.db, "system:tenant:edit")
 
 	tenant.PUT("/info", tenantEdit, h.UpdateTenantInfo)
+	tenant.PUT("/owner", tenantEdit, h.TransferOwner)
+	tenant.DELETE("/members/me", h.LeaveTenant)
 
 	tenant.GET("/members", memberQuery, h.ListMembers)
 	tenant.POST("/members", memberAdd, h.AddMember)
@@ -52,6 +58,46 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	tenant.POST("/invites", memberAdd, h.CreateInvite)
 	tenant.GET("/invites", memberQuery, h.ListInvites)
 	tenant.DELETE("/invites/:inviteId", memberDelete, h.RevokeInvite)
+}
+
+// TransferOwner 转让空间所有权给指定成员。
+func (h *Handler) TransferOwner(c *gin.Context) {
+	var dto TransferOwnerDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if dto.UserID == nil || *dto.UserID <= 0 {
+		web.FailParam(c, "请选择要转让的成员")
+		return
+	}
+	session := cauth.SessionFrom(c)
+	if session == nil {
+		api.Fail(c, appErrors.New(appErrors.Unauthorized))
+		return
+	}
+	if err := h.lifecycle.TransferOwner(c.Request.Context(), cauth.CurrentTenant(c),
+		session.UserID, int64(*dto.UserID)); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+// LeaveTenant 当前用户主动退出所在空间；退出后强制重新登录。
+func (h *Handler) LeaveTenant(c *gin.Context) {
+	session := cauth.SessionFrom(c)
+	if session == nil {
+		api.Fail(c, appErrors.New(appErrors.Unauthorized))
+		return
+	}
+	if err := h.lifecycle.Leave(c.Request.Context(), cauth.CurrentTenant(c), session.UserID); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	if h.store != nil {
+		_ = h.store.DeleteAllForUser(c.Request.Context(), session.UserID)
+	}
+	api.OK(c, nil)
 }
 
 // UpdateTenantInfo 修改当前空间名称。
