@@ -9,6 +9,8 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.POST("/tenant/switch", h.SwitchTenant)
 	group.GET("/me", h.Me)
 	group.PUT("/profile", h.UpdateProfile)
+	group.GET("/sessions", h.Sessions)
+	group.POST("/sessions/logout-others", h.LogoutOthers)
 	group.POST("/logout", h.Logout)
 	group.POST("/password/change", h.ChangePassword)
 	group.POST("/register/code", h.SendRegisterCode)

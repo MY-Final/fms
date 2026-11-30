@@ -7,6 +7,7 @@ import {
   KeyRound,
   Link2,
   Mail,
+  MonitorSmartphone,
   RefreshCw,
   Save,
   Send,
@@ -17,7 +18,7 @@ import {
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
-import { changePassword, updateProfile } from "@/api/auth"
+import { changePassword, fetchSessions, logoutOtherSessions, updateProfile } from "@/api/auth"
 import { fetchMailConfig, sendTestMail, updateMailConfig } from "@/api/mail"
 import { fetchSyncConfig, testSyncConfig, updateSyncConfig } from "@/api/relay"
 import { renameTenant } from "@/api/system"
@@ -37,6 +38,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Field, FormGrid, FormSection } from "@/components/shared/form"
+import { useConfirm } from "@/components/shared/confirm-dialog"
 import { InfoRow } from "@/components/shared/info"
 import { PageHeader } from "@/components/shared/page-header"
 import { useAuth } from "@/lib/auth"
@@ -99,6 +101,28 @@ export function SettingsPage() {
 
   const nicknameChanged = nickname.trim() !== (user?.nickname ?? "")
   const tenantChanged = tenantName.trim() !== (user?.tenantName ?? "")
+
+  const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const sessionsQuery = useQuery({ queryKey: ["auth", "sessions"], queryFn: fetchSessions })
+  const sessions = sessionsQuery.data ?? []
+  const otherSessions = sessions.filter((session) => !session.current)
+  const logoutOthersMutation = useMutation({
+    mutationFn: logoutOtherSessions,
+    onSuccess: (count) => {
+      toast.success(`已退出 ${count} 台设备`)
+      void queryClient.invalidateQueries({ queryKey: ["auth", "sessions"] })
+    },
+  })
+
+  const handleLogoutOthers = async () => {
+    const ok = await confirm({
+      title: "退出其他设备？",
+      description: `将踢掉当前账号除本机外的 ${otherSessions.length} 台登录设备，本机保持登录。`,
+      confirmText: "退出其他设备",
+    })
+    if (ok) logoutOthersMutation.mutate()
+  }
 
   const defaultTab = "account"
 
@@ -197,6 +221,64 @@ export function SettingsPage() {
                     navigate("/login", { replace: true })
                   }}
                 />
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MonitorSmartphone className="size-4 text-primary" /> 登录设备
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                {sessionsQuery.isLoading ? (
+                  <div className="text-[12px] text-muted-foreground">加载中…</div>
+                ) : sessions.length === 0 ? (
+                  <div className="text-[12px] text-muted-foreground">暂无活跃会话</div>
+                ) : (
+                  <div className="grid gap-2">
+                    {sessions.slice(0, 8).map((session) => (
+                      <div
+                        key={session.key}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 text-[12px] font-medium">
+                            {session.ip || "未知 IP"}
+                            {session.current && <Badge variant="success">当前设备</Badge>}
+                          </div>
+                          <div
+                            className="mt-0.5 truncate text-[10px] text-muted-foreground"
+                            title={session.userAgent}
+                          >
+                            {session.userAgent || "未记录客户端"}
+                            {session.createdAt
+                              ? ` · ${formatDateTime(session.createdAt)} 登录`
+                              : " · 旧版会话"}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {sessions.length > 8 && (
+                      <div className="text-[11px] text-muted-foreground">
+                        其余 {sessions.length - 8} 台设备已折叠显示
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={otherSessions.length === 0 || logoutOthersMutation.isPending}
+                    onClick={() => void handleLogoutOthers()}
+                  >
+                    <MonitorSmartphone />
+                    {logoutOthersMutation.isPending
+                      ? "处理中…"
+                      : `退出其他设备${otherSessions.length > 0 ? `（${otherSessions.length}）` : ""}`}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
 

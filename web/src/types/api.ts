@@ -44,6 +44,16 @@ export interface CurrentUserVO {
   permissions: string[]
 }
 
+/** 登录设备摘要，key 是 token 指纹，不是 token 本身 */
+export interface SessionInfoVO {
+  key: string
+  ip: string
+  userAgent: string
+  /** 旧版本签发的会话没有元信息，此时为 null */
+  createdAt: string | null
+  current: boolean
+}
+
 export interface LoginPayload {
   username: string
   password: string

@@ -83,6 +83,8 @@ func (s *Service) Login(ctx context.Context, dto LoginDTO, ip, userAgent string)
 		TenantID:         tenantID,
 		PlatformAdmin:    user.IsPlatformAdmin == 1,
 		NeedSelectTenant: tenantID == nil,
+		IP:               ip,
+		UserAgent:        userAgent,
 	}
 	token, err := s.store.Create(ctx, session)
 	if err != nil {
@@ -142,6 +144,8 @@ func (s *Service) SwitchTenant(ctx context.Context, session *cauth.Session, oldT
 		TenantID:         &tenantID,
 		PlatformAdmin:    user.IsPlatformAdmin == 1,
 		NeedSelectTenant: false,
+		IP:               ip,
+		UserAgent:        userAgent,
 	}
 	token, err := s.store.Create(ctx, newSession)
 	if err != nil {
@@ -153,6 +157,23 @@ func (s *Service) SwitchTenant(ctx context.Context, session *cauth.Session, oldT
 		return LoginVO{}, err
 	}
 	return s.buildLoginVO(ctx, user, token, newSession, tenants)
+}
+
+// Sessions 列出当前账号的活跃登录会话（不含完整 token）。
+func (s *Service) Sessions(ctx context.Context, session *cauth.Session,
+	currentToken string) ([]cauth.SessionInfo, error) {
+	if session == nil || session.UserID == 0 {
+		return nil, appErrors.New(appErrors.Unauthorized)
+	}
+	return s.store.Sessions(ctx, session.UserID, currentToken)
+}
+
+// LogoutOthers 保留当前设备，踢掉该账号的其它会话，返回被踢掉的数量。
+func (s *Service) LogoutOthers(ctx context.Context, session *cauth.Session, currentToken string) (int64, error) {
+	if session == nil || session.UserID == 0 {
+		return 0, appErrors.New(appErrors.Unauthorized)
+	}
+	return s.store.DeleteOthers(ctx, session.UserID, currentToken)
 }
 
 // UpdateProfile 修改当前用户的昵称，并同步更新当前空间内的成员昵称。

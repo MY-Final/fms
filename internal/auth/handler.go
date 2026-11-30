@@ -98,6 +98,28 @@ func (h *Handler) UpdateProfile(c *gin.Context) {
 	api.OK(c, nil)
 }
 
+// Sessions 列出当前账号的登录设备。
+func (h *Handler) Sessions(c *gin.Context) {
+	token := cauth.BearerToken(c.GetHeader("Authorization"))
+	rows, err := h.svc.Sessions(c.Request.Context(), cauth.SessionFrom(c), token)
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, rows)
+}
+
+// LogoutOthers 退出除当前设备外的其它登录设备。
+func (h *Handler) LogoutOthers(c *gin.Context) {
+	token := cauth.BearerToken(c.GetHeader("Authorization"))
+	count, err := h.svc.LogoutOthers(c.Request.Context(), cauth.SessionFrom(c), token)
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, count)
+}
+
 func (h *Handler) Logout(c *gin.Context) {
 	session := cauth.SessionFrom(c)
 	token := cauth.BearerToken(c.GetHeader("Authorization"))

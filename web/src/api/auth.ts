@@ -5,6 +5,7 @@ import type {
   LoginPayload,
   LoginVO,
   RegisterPayload,
+  SessionInfoVO,
   TenantVO,
 } from '@/types/api'
 
@@ -21,6 +22,10 @@ export const me = () => api.get<CurrentUserVO>('/auth/me')
 
 export const updateProfile = (payload: { nickname: string }) =>
   api.put<void>('/auth/profile', payload)
+
+export const fetchSessions = () => api.get<SessionInfoVO[]>('/auth/sessions')
+
+export const logoutOtherSessions = () => api.post<number>('/auth/sessions/logout-others')
 
 export const myTenants = () => api.get<TenantVO[]>('/auth/tenants')
 

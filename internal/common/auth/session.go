@@ -3,11 +3,15 @@ package auth
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"time"
+
+	"fms-go/internal/common/api"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -23,6 +27,19 @@ type Session struct {
 	TenantID         *int64 `json:"tenantId"`
 	PlatformAdmin    bool   `json:"platformAdmin"`
 	NeedSelectTenant bool   `json:"needSelectTenant"`
+	// 会话元信息，用于「登录设备」列表；旧版本签发的 token 这三项为空。
+	IP        string    `json:"ip,omitempty"`
+	UserAgent string    `json:"userAgent,omitempty"`
+	CreatedAt time.Time `json:"createdAt,omitempty"`
+}
+
+// SessionInfo 是给前端展示的会话摘要，不暴露完整 token。
+type SessionInfo struct {
+	Key       string   `json:"key"`
+	IP        string   `json:"ip"`
+	UserAgent string   `json:"userAgent"`
+	CreatedAt api.Time `json:"createdAt"`
+	Current   bool     `json:"current"`
 }
 
 type Store struct {
@@ -39,6 +56,9 @@ func NewStore(rdb *redis.Client, ttl time.Duration) *Store {
 
 // Create 生成 256-bit 随机 token，并写入用户 token 集合，便于改密/重置时全端下线。
 func (s *Store) Create(ctx context.Context, session Session) (string, error) {
+	if session.CreatedAt.IsZero() {
+		session.CreatedAt = time.Now()
+	}
 	token, err := randomToken()
 	if err != nil {
 		return "", err
@@ -103,6 +123,68 @@ func (s *Store) DeleteAllForUser(ctx context.Context, userID int64) error {
 }
 
 func userKey(userID int64) string { return userPrefix + itoa(userID) }
+
+// Sessions 返回该用户的全部活跃会话摘要，currentToken 对应的那条标记为 current。
+func (s *Store) Sessions(ctx context.Context, userID int64, currentToken string) ([]SessionInfo, error) {
+	tokens, err := s.rdb.SMembers(ctx, userKey(userID)).Result()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return nil, err
+	}
+	out := make([]SessionInfo, 0, len(tokens))
+	for _, token := range tokens {
+		raw, err := s.rdb.Get(ctx, tokenPrefix+token).Result()
+		if errors.Is(err, redis.Nil) {
+			// token 已过期但集合里还有残留，顺手清掉。
+			_ = s.rdb.SRem(ctx, userKey(userID), token).Err()
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		var session Session
+		if err := json.Unmarshal([]byte(raw), &session); err != nil {
+			continue
+		}
+		out = append(out, SessionInfo{
+			Key:       tokenFingerprint(token),
+			IP:        session.IP,
+			UserAgent: session.UserAgent,
+			CreatedAt: api.Time{Time: session.CreatedAt},
+			Current:   token == currentToken,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Time.After(out[j].CreatedAt.Time) })
+	return out, nil
+}
+
+// DeleteOthers 删除该用户除 currentToken 之外的全部会话，返回踢掉的设备数。
+func (s *Store) DeleteOthers(ctx context.Context, userID int64, currentToken string) (int64, error) {
+	key := userKey(userID)
+	tokens, err := s.rdb.SMembers(ctx, key).Result()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return 0, err
+	}
+	pipe := s.rdb.TxPipeline()
+	var removed int64
+	for _, token := range tokens {
+		if token == currentToken {
+			continue
+		}
+		pipe.Del(ctx, tokenPrefix+token)
+		pipe.SRem(ctx, key, token)
+		removed++
+	}
+	if _, err := pipe.Exec(ctx); err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
+// tokenFingerprint 用 sha256 前 12 位作为会话标识，避免把 token 传给前端。
+func tokenFingerprint(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])[:12]
+}
 
 func itoa(v int64) string {
 	if v == 0 {
