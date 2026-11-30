@@ -539,7 +539,7 @@ export function AssetDetailDialog({
               <img
                 src={previewing.url}
                 alt={previewing.fileName}
-                className="max-h-[70vh] max-w-full rounded-md object-contain"
+                className="max-h-[70dvh] max-w-full rounded-md object-contain"
               />
             )}
           </div>
