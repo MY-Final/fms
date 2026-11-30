@@ -24,6 +24,7 @@ import (
 	appErrors "fms-go/internal/common/errors"
 	"fms-go/internal/common/id"
 	"fms-go/internal/common/search"
+	"fms-go/internal/common/timeline"
 	"fms-go/internal/common/trace"
 	"fms-go/internal/config"
 	"fms-go/internal/dict"
@@ -118,21 +119,46 @@ func main() {
 
 	noteSvc := note.NewService(gdb)
 	noteHandler := note.NewHandler(gdb, noteSvc)
-	calendarHandler := calendar.NewHandler(gdb, calendar.NewService(gdb))
 
 	shoppingSvc := shopping.NewService(gdb, assetItemSvc)
 	shoppingHandler := shopping.NewHandler(gdb, shoppingSvc)
 	billSvc := bill.NewService(gdb)
 	billHandler := bill.NewHandler(gdb, billSvc)
-	relayHandler := relay.NewHandler(gdb, relay.NewService(gdb))
-	revenueHandler := relay.NewRevenueHandler(gdb, relay.NewRevenueService(gdb))
-	checkinHandler := relay.NewCheckinHandler(gdb, relay.NewCheckinService(gdb))
-	costHandler := relay.NewCostHandler(gdb, relay.NewCostService(gdb))
+	relaySvc := relay.NewService(gdb)
+	relayHandler := relay.NewHandler(gdb, relaySvc)
+	revenueSvc := relay.NewRevenueService(gdb)
+	revenueHandler := relay.NewRevenueHandler(gdb, revenueSvc)
+	checkinSvc := relay.NewCheckinService(gdb)
+	checkinHandler := relay.NewCheckinHandler(gdb, checkinSvc)
+	costSvc := relay.NewCostService(gdb)
+	costHandler := relay.NewCostHandler(gdb, costSvc)
 	relaySyncSvc := relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc})
 	relaySyncHandler := relay.NewSyncHandler(gdb, relaySyncSvc)
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
+	medicalMemberSvc := medical.NewMemberService(gdb)
 	medicalVisitSvc := medical.NewVisitService(gdb)
-	medicalHandler := medical.NewHandler(gdb, medical.NewMemberService(gdb), medicalVisitSvc, medical.NewExpenseService(gdb), medical.NewBodyService(gdb))
+	medicalExpenseSvc := medical.NewExpenseService(gdb)
+	medicalBodySvc := medical.NewBodyService(gdb)
+	medicalHandler := medical.NewHandler(gdb, medicalMemberSvc, medicalVisitSvc, medicalExpenseSvc, medicalBodySvc)
+
+	// 日程联动：各模块按日期提供事件，由日历聚合成统一视图（只读，不落库）。
+	calendarSvc := calendar.NewService(gdb)
+	calendarTimelineSvc := calendar.NewTimelineService(gdb, []timeline.Provider{
+		{Module: "MEDICAL", Label: "医疗健康", Perm: "medical:visit:query", Collect: medicalVisitSvc.Timeline},
+		{Module: "MEDICAL", Label: "身材管理", Perm: "medical:body:query", Collect: medicalBodySvc.Timeline},
+		{Module: "MEDICAL", Label: "家庭成员", Perm: "medical:member:query", Collect: medicalMemberSvc.Timeline},
+		{Module: "SUBSCRIPTION", Label: "会员订阅", Perm: "subscription:item:query", Collect: subscriptionItemSvc.Timeline},
+		{Module: "SUBSCRIPTION", Label: "订阅缴费", Perm: "subscription:payment:query", Collect: subscriptionPaymentSvc.Timeline},
+		{Module: "BILL", Label: "周期账单", Perm: "bill:item:query", Collect: billSvc.Timeline},
+		{Module: "RELAY", Label: "中转充值", Perm: "relay:recharge:query", Collect: relaySvc.Timeline},
+		{Module: "SITE", Label: "站点收入", Perm: "relay:revenue:query", Collect: revenueSvc.Timeline},
+		{Module: "SITE", Label: "签到奖励", Perm: "relay:checkin:query", Collect: checkinSvc.Timeline},
+		{Module: "SITE", Label: "运营成本", Perm: "relay:cost:query", Collect: costSvc.Timeline},
+		{Module: "ASSET", Label: "资产", Perm: "asset:item:query", Collect: assetItemSvc.Timeline},
+		{Module: "SHOPPING", Label: "购物清单", Perm: "shopping:item:query", Collect: shoppingSvc.Timeline},
+	})
+	calendarHandler := calendar.NewHandler(gdb, calendarSvc, calendarTimelineSvc)
+
 	globalSearchSvc := globalsearch.NewService(gdb, []globalsearch.ModuleProvider{
 		{Module: "asset", Label: "资产", Perm: "asset:item:query", Search: assetItemSvc.Search},
 		{Module: "note", Label: "笔记", Perm: "note:item:query", Search: noteSvc.Search},

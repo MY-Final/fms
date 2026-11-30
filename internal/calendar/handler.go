@@ -12,11 +12,14 @@ import (
 )
 
 type Handler struct {
-	db  *gorm.DB
-	svc *Service
+	db       *gorm.DB
+	svc      *Service
+	timeline *TimelineService
 }
 
-func NewHandler(db *gorm.DB, svc *Service) *Handler { return &Handler{db: db, svc: svc} }
+func NewHandler(db *gorm.DB, svc *Service, timelineSvc *TimelineService) *Handler {
+	return &Handler{db: db, svc: svc, timeline: timelineSvc}
+}
 
 func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group := v1.Group("/calendar/items")
@@ -25,6 +28,30 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.PUT("/:id", cauth.RequirePermission(h.db, "calendar:item:edit"), h.Update)
 	group.PUT("/:id/status", cauth.RequirePermission(h.db, "calendar:item:edit"), h.UpdateStatus)
 	group.DELETE("/:id", cauth.RequirePermission(h.db, "calendar:item:delete"), h.Delete)
+
+	if h.timeline != nil {
+		v1.GET("/calendar/timeline",
+			cauth.RequirePermission(h.db, "calendar:item:query"), h.Timeline)
+	}
+}
+
+// Timeline 聚合各模块业务事件，与日历条目合并展示。
+func (h *Handler) Timeline(c *gin.Context) {
+	var start, end *api.Date
+	var ok bool
+	if start, ok = web.ParseDateQuery(c, "startDate"); !ok {
+		return
+	}
+	if end, ok = web.ParseDateQuery(c, "endDate"); !ok {
+		return
+	}
+	result, err := h.timeline.Range(c.Request.Context(), TimelineQueryDTO{StartDate: start, EndDate: end},
+		cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
 }
 
 func (h *Handler) List(c *gin.Context) {
