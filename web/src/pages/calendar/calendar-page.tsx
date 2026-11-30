@@ -8,9 +8,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  ExternalLink,
   MoreHorizontal,
   Pencil,
   Plus,
+  RotateCcw,
   Trash2,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -19,6 +21,14 @@ import { deleteCalendarItem, fetchCalendarItems, fetchTimeline, updateCalendarSt
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,10 +43,9 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { CalendarItemDialog, type CalendarItemPrefill } from "@/pages/calendar/calendar-item-dialog"
 import { useAuth } from "@/lib/auth"
-import { calendarStatusTone, priorityTone } from "@/lib/badges"
+import { priorityTone } from "@/lib/badges"
 import {
   calendarPriorityLabels,
-  calendarStatusLabels,
   calendarTypeLabels,
   permissionCodes,
   timelineKindLabels,
@@ -46,10 +55,17 @@ import {
 } from "@/lib/constants"
 import { formatMoney, formatTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import type { CalendarItemVO } from "@/types/calendar"
-import type { TimelineEvent, TimelineModule } from "@/types/calendar"
+import type { CalendarItemVO, TimelineEvent, TimelineModule } from "@/types/calendar"
 
 const weekdays = ["一", "二", "三", "四", "五", "六", "日"]
+
+interface GridPill {
+  key: string
+  label: string
+  color: string
+  done?: boolean
+  isAggregate?: boolean
+}
 
 function isoDate(date: Date) {
   const offset = date.getTimezoneOffset() * 60_000
@@ -68,20 +84,98 @@ function buildGrid(month: Date) {
   })
 }
 
+function formatSelectedHeader(dateStr: string) {
+  const [y, m, d] = dateStr.split("-").map(Number)
+  const date = new Date(y, (m ?? 1) - 1, d ?? 1)
+  const weekdayIndex = (date.getDay() + 6) % 7
+  return {
+    title: `${m} 月 ${d} 日`,
+    weekday: `周${weekdays[weekdayIndex]}`,
+  }
+}
+
+function isPriorityEvent(event: TimelineEvent) {
+  return timelineUpcomingKinds.has(event.kind) || event.module === "MEDICAL"
+}
+
+/**
+ * 构建月历格子内的紧凑展示条目：
+ * 1. 个人日程/任务与重要业务事件（待关注、医疗）优先单条展示；
+ * 2. 同日同模块的多条高频流水事件（如站点收入、中转充值）聚合为一条摘要，避免刷屏。
+ */
+function buildDayGridPills(dayItems: CalendarItemVO[], dayEvents: TimelineEvent[]): GridPill[] {
+  const pills: GridPill[] = []
+
+  for (const item of dayItems) {
+    const timePrefix = !item.allDay && item.startTime ? `${formatTime(item.startTime)} ` : ""
+    const taskPrefix = item.itemType === "TASK" ? "✓ " : ""
+    pills.push({
+      key: `item-${item.id}`,
+      label: `${taskPrefix}${timePrefix}${item.title}`,
+      color: item.color ?? (item.itemType === "TASK" ? "#10b981" : "var(--primary)"),
+      done: item.status === "DONE",
+    })
+  }
+
+  const priorityEvents: TimelineEvent[] = []
+  const routineByModule = new Map<TimelineModule, TimelineEvent[]>()
+
+  for (const event of dayEvents) {
+    if (isPriorityEvent(event)) {
+      priorityEvents.push(event)
+    } else {
+      const list = routineByModule.get(event.module) ?? []
+      list.push(event)
+      routineByModule.set(event.module, list)
+    }
+  }
+
+  for (const event of priorityEvents) {
+    pills.push({
+      key: `event-${event.sourceId}-${event.kind}`,
+      label: event.title,
+      color: timelineModuleColors[event.module] ?? "var(--primary)",
+    })
+  }
+
+  for (const [module, list] of routineByModule.entries()) {
+    const color = timelineModuleColors[module] ?? "var(--primary)"
+    if (list.length === 1) {
+      const only = list[0]
+      pills.push({
+        key: `event-${only.sourceId}-${only.kind}`,
+        label: only.title,
+        color,
+      })
+    } else {
+      pills.push({
+        key: `agg-${module}`,
+        label: `${timelineModuleLabels[module] ?? module} · ${list.length} 笔`,
+        color,
+        isAggregate: true,
+      })
+    }
+  }
+
+  return pills
+}
+
 export function CalendarPage() {
   const { hasPermission } = useAuth()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const navigate = useNavigate()
   const today = useMemo(() => new Date(), [])
+  const todayIso = useMemo(() => isoDate(today), [today])
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
-  const [selectedDate, setSelectedDate] = useState(isoDate(today))
+  const [selectedDate, setSelectedDate] = useState(todayIso)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<CalendarItemVO | null>(null)
   const [defaultType, setDefaultType] = useState<"EVENT" | "TASK">("EVENT")
   const [prefill, setPrefill] = useState<CalendarItemPrefill | null>(null)
   const [showEvents, setShowEvents] = useState(true)
   const [activeModules, setActiveModules] = useState<TimelineModule[]>([])
+  const [selectedEvent, setSelectedEvent] = useState<TimelineEvent | null>(null)
 
   const canAdd = hasPermission(permissionCodes.calendarAdd)
   const canEdit = hasPermission(permissionCodes.calendarEdit)
@@ -133,12 +227,22 @@ export function CalendarPage() {
       list.push(event)
       map.set(event.date, list)
     }
+    for (const list of map.values()) {
+      // 待关注与重要事件置顶
+      list.sort((a, b) => {
+        const aUrgent = timelineUpcomingKinds.has(a.kind) && !a.past ? 1 : 0
+        const bUrgent = timelineUpcomingKinds.has(b.kind) && !b.past ? 1 : 0
+        if (aUrgent !== bUrgent) return bUrgent - aUrgent
+        return (isPriorityEvent(b) ? 1 : 0) - (isPriorityEvent(a) ? 1 : 0)
+      })
+    }
     return map
   }, [events])
 
   const grid = useMemo(() => buildGrid(month), [month])
   const selectedItems = itemsByDate.get(selectedDate) ?? []
   const selectedEvents = eventsByDate.get(selectedDate) ?? []
+  const selectedHeader = useMemo(() => formatSelectedHeader(selectedDate), [selectedDate])
 
   const changeMonth = (delta: number) => {
     const next = new Date(month.getFullYear(), month.getMonth() + delta, 1)
@@ -240,111 +344,141 @@ export function CalendarPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
-            <Switch checked={showEvents} onCheckedChange={setShowEvents} />
-            业务事件
-            {showEvents && (
-              <Badge variant="muted">
-                {events.length} 条{upcomingCount > 0 && ` · ${upcomingCount} 待关注`}
-              </Badge>
-            )}
-          </label>
-          {showLegend && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {moduleOptions.map((option) => {
-                const active = activeModules.length === 0 || activeModules.includes(option.module)
-                return (
-                  <button
-                    key={option.module}
-                    type="button"
-                    onClick={() => toggleModule(option.module)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition",
-                      active
-                        ? "border-border bg-card text-foreground"
-                        : "border-transparent bg-muted/50 text-muted-foreground line-through",
-                    )}
-                  >
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ background: timelineModuleColors[option.module] ?? "var(--primary)" }}
-                    />
-                    {option.label}
-                    <span className="text-muted-foreground">{option.count}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-primary" /> 日程
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-emerald-500" /> 任务
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-muted-foreground/40" /> 已完成
-          </span>
-        </div>
-      </div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="min-w-0 gap-0 overflow-hidden py-0">
+          <div className="border-b border-border">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => changeMonth(-1)}
+                  aria-label="上个月"
+                >
+                  <ChevronLeft />
+                </Button>
+                <div className="min-w-[112px] text-center text-[15px] font-semibold tracking-tight tabular-nums">
+                  {monthTitle}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => changeMonth(1)}
+                  aria-label="下个月"
+                >
+                  <ChevronRight />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="ml-1.5 h-7 px-2.5 text-[12px]"
+                  onClick={() => {
+                    setMonth(new Date(today.getFullYear(), today.getMonth(), 1))
+                    setSelectedDate(todayIso)
+                  }}
+                >
+                  今天
+                </Button>
+              </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
-        <Card className="gap-0 py-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => changeMonth(-1)}
-                aria-label="上个月"
-              >
-                <ChevronLeft />
-              </Button>
-              <div className="min-w-[120px] text-center text-[14px] font-semibold">{monthTitle}</div>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => changeMonth(1)}
-                aria-label="下个月"
-              >
-                <ChevronRight />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="ml-1"
-                onClick={() => {
-                  setMonth(new Date(today.getFullYear(), today.getMonth(), 1))
-                  setSelectedDate(isoDate(today))
-                }}
-              >
-                今天
-              </Button>
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-primary" /> 日程
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-emerald-500" /> 任务
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-muted-foreground/40" /> 已完成
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-4 py-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="flex cursor-pointer items-center gap-2 text-[12px] font-medium text-foreground/85">
+                  <Switch checked={showEvents} onCheckedChange={setShowEvents} />
+                  <span>业务事件</span>
+                  {showEvents && (
+                    <Badge variant="muted" className="tabular-nums font-normal">
+                      {events.length} 条{upcomingCount > 0 && ` · ${upcomingCount} 待关注`}
+                    </Badge>
+                  )}
+                </label>
+
+                {showLegend && (
+                  <>
+                    <span className="hidden h-3.5 w-px bg-border sm:inline-block" />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {moduleOptions.map((option) => {
+                        const isFiltering = activeModules.length > 0
+                        const active = !isFiltering || activeModules.includes(option.module)
+                        const color = timelineModuleColors[option.module] ?? "var(--primary)"
+                        return (
+                          <button
+                            key={option.module}
+                            type="button"
+                            onClick={() => toggleModule(option.module)}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] transition",
+                              active
+                                ? "border-border/80 bg-card text-foreground shadow-[0_1px_1px_rgba(0,0,0,0.02)] hover:border-border"
+                                : "border-transparent bg-transparent text-muted-foreground/60 line-through hover:bg-muted/60",
+                            )}
+                          >
+                            <span
+                              className={cn("size-1.5 rounded-full transition-opacity", !active && "opacity-40")}
+                              style={{ background: color }}
+                            />
+                            <span>{option.label}</span>
+                            <span className="tabular-nums text-muted-foreground">{option.count}</span>
+                          </button>
+                        )
+                      })}
+                      {activeModules.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveModules([])}
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        >
+                          <RotateCcw className="size-2.5" /> 全部
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
           <div>
-            <div className="grid grid-cols-7 border-b border-border bg-muted/25">
-              {weekdays.map((day) => (
-                <div key={day} className="px-1 py-1.5 text-center text-[10px] font-medium text-muted-foreground sm:px-2">
+            <div className="grid grid-cols-7 border-b border-border bg-muted/30">
+              {weekdays.map((day, idx) => (
+                <div
+                  key={day}
+                  className={cn(
+                    "px-1 py-2 text-center text-[11px] font-medium text-muted-foreground sm:px-2",
+                    idx >= 5 && "text-muted-foreground/75",
+                  )}
+                >
                   周{day}
                 </div>
               ))}
             </div>
             <div className="grid grid-cols-7">
-              {grid.map((date) => {
+              {grid.map((date, index) => {
                 const key = isoDate(date)
                 const inMonth = date.getMonth() === month.getMonth()
-                const isToday = key === isoDate(today)
+                const isWeekend = index % 7 >= 5
+                const isToday = key === todayIso
                 const isSelected = key === selectedDate
                 const dayItems = itemsByDate.get(key) ?? []
                 const dayEvents = eventsByDate.get(key) ?? []
-                const visible = [...dayItems, ...dayEvents].slice(0, 3)
-                const hidden = dayItems.length + dayEvents.length - visible.length
+                const allPills = buildDayGridPills(dayItems, dayEvents)
+                const visible = allPills.slice(0, 3)
+                const hidden = allPills.length - visible.length
+                const totalCount = dayItems.length + dayEvents.length
+
                 return (
                   <div
                     key={key}
@@ -359,45 +493,56 @@ export function CalendarPage() {
                       }
                     }}
                     className={cn(
-                      "group relative min-h-[56px] cursor-pointer border-r border-b border-border/70 p-1 text-left align-top transition-colors focus-visible:outline-2 focus-visible:outline-primary sm:min-h-[98px] sm:p-1.5",
-                      !inMonth && "bg-muted/20 text-muted-foreground/55",
-                      isSelected && "bg-primary/[0.06] ring-1 ring-inset ring-primary/30",
-                      "hover:bg-muted/35",
+                      "group relative min-h-[60px] cursor-pointer border-r border-b border-border/60 p-1.5 text-left align-top transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary sm:min-h-[112px] sm:p-2",
+                      "[&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0",
+                      isWeekend && inMonth && "bg-muted/[0.18]",
+                      !inMonth && "bg-muted/25 text-muted-foreground/45",
+                      isSelected && "z-[1] bg-primary/[0.045] ring-1 ring-inset ring-primary/45",
+                      !isSelected && "hover:bg-muted/35",
                     )}
                   >
-                    <div className="mb-1 flex items-center justify-between">
+                    <div className="mb-1.5 flex items-center justify-between gap-1">
                       <span
                         className={cn(
-                          "flex size-5 items-center justify-center rounded-full text-[11px]",
-                          isToday && "bg-primary font-semibold text-primary-foreground",
+                          "inline-flex size-6 items-center justify-center rounded-full text-[11px] font-medium tabular-nums transition-colors",
+                          isToday && "bg-primary font-semibold text-primary-foreground shadow-xs",
+                          !isToday && isSelected && "bg-primary/12 font-semibold text-primary",
                         )}
                       >
                         {date.getDate()}
                       </span>
-                      {canAdd && (
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            openCreate("EVENT", key)
-                          }}
-                          aria-label={`在 ${key} 新建日程`}
-                          className="hidden size-4 items-center justify-center rounded text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground group-hover:opacity-100 sm:flex"
-                        >
-                          <Plus className="size-3" />
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1">
+                        {totalCount > 0 && (
+                          <span className="hidden text-[10px] tabular-nums text-muted-foreground/60 group-hover:hidden sm:inline">
+                            {totalCount}
+                          </span>
+                        )}
+                        {canAdd && (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              openCreate("EVENT", key)
+                            }}
+                            aria-label={`在 ${key} 新建日程`}
+                            className="hidden size-5 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground group-hover:opacity-100 sm:flex"
+                          >
+                            <Plus className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    {(dayItems.length > 0 || dayEvents.length > 0) && (
+
+                    {totalCount > 0 && (
                       <div className="flex flex-wrap gap-0.5 sm:hidden">
-                        {dayItems.map((item) => (
+                        {dayItems.slice(0, 4).map((item) => (
                           <span
                             key={item.id}
                             className="size-1.5 rounded-full"
                             style={{ background: item.color ?? "var(--primary)" }}
                           />
                         ))}
-                        {dayEvents.map((event) => (
+                        {dayEvents.slice(0, 4).map((event) => (
                           <span
                             key={event.sourceId + event.kind}
                             className="size-1.5 rounded-full"
@@ -406,37 +551,37 @@ export function CalendarPage() {
                         ))}
                       </div>
                     )}
-                    <div className="hidden gap-0.5 sm:grid">
-                      {visible.map((entry) => {
-                        const isItem = "itemType" in entry
-                        const color = isItem
-                          ? (entry as CalendarItemVO).color ?? undefined
-                          : timelineModuleColors[(entry as TimelineEvent).module]
-                        const done = isItem && (entry as CalendarItemVO).status === "DONE"
-                        const label = isItem
-                          ? `${(entry as CalendarItemVO).itemType === "TASK" ? "✓ " : ""}${formatTime(
-                              (entry as CalendarItemVO).startTime,
-                            )} ${(entry as CalendarItemVO).title}`
-                          : (entry as TimelineEvent).title
-                        return (
-                          <div
-                            key={isItem ? (entry as CalendarItemVO).id : `${(entry as TimelineEvent).sourceId}-${(entry as TimelineEvent).kind}`}
+
+                    <div className="hidden min-w-0 gap-1 sm:grid">
+                      {visible.map((pill) => (
+                        <div
+                          key={pill.key}
+                          className={cn(
+                            "flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[10.5px] leading-4",
+                            pill.isAggregate ? "bg-muted/45" : "bg-muted/65",
+                            pill.done && "opacity-55",
+                          )}
+                          title={pill.label}
+                        >
+                          <span
+                            className="size-1.5 shrink-0 rounded-full"
+                            style={{ background: pill.color }}
+                          />
+                          <span
                             className={cn(
-                              "truncate rounded px-1 py-0.5 text-[10px] leading-4",
-                              done && "text-muted-foreground line-through opacity-70",
+                              "min-w-0 flex-1 truncate font-medium text-foreground/90",
+                              pill.isAggregate && "font-normal text-muted-foreground",
+                              pill.done && "text-muted-foreground line-through",
                             )}
-                            style={{
-                              background: color ? `${color}14` : "var(--muted)",
-                              color: color ?? "var(--foreground)",
-                            }}
-                            title={label}
                           >
-                            {label}
-                          </div>
-                        )
-                      })}
+                            {pill.label}
+                          </span>
+                        </div>
+                      ))}
                       {hidden > 0 && (
-                        <div className="px-1 text-[9px] text-muted-foreground">+{hidden} 更多</div>
+                        <div className="px-1 text-[10px] font-medium text-muted-foreground/80">
+                          +{hidden} 更多
+                        </div>
                       )}
                     </div>
                   </div>
@@ -446,30 +591,46 @@ export function CalendarPage() {
           </div>
         </Card>
 
-        <Card className="gap-0 self-start py-0">
-          <CardHeader className="border-b border-border p-4">
+        <Card className="min-w-0 gap-0 self-start overflow-hidden py-0 xl:sticky xl:top-4">
+          <CardHeader className="border-b border-border bg-muted/20 px-4 py-3.5">
             <CardTitle className="flex items-center justify-between gap-2">
-              <span>{selectedDate.slice(5).replace("-", " 月 ")} 日</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[15px] font-semibold tracking-tight tabular-nums">
+                  {selectedHeader.title}
+                </span>
+                <span className="text-[12px] font-normal text-muted-foreground">
+                  {selectedHeader.weekday}
+                </span>
+                {selectedDate === todayIso && (
+                  <Badge variant="info" className="h-5 px-1.5 text-[10px]">
+                    今天
+                  </Badge>
+                )}
+              </div>
               <div className="flex items-center gap-1.5">
-                <Badge variant="muted">{selectedItems.length + selectedEvents.length} 项</Badge>
+                <Badge variant="muted" className="tabular-nums">
+                  {selectedItems.length + selectedEvents.length} 项
+                </Badge>
                 {canAdd && (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="icon-sm"
+                    className="size-7"
                     onClick={() => openCreate("EVENT", selectedDate)}
                     aria-label="在选中日期新建日程"
                   >
-                    <Plus className="size-4" />
+                    <Plus className="size-3.5" />
                   </Button>
                 )}
               </div>
             </CardTitle>
           </CardHeader>
-          <CardContent className="scrollbar-thin max-h-[560px] overflow-y-auto p-2">
+
+          <CardContent className="scrollbar-thin max-h-[620px] overflow-x-hidden overflow-y-auto p-3">
             {itemsQuery.isLoading || (showEvents && timelineQuery.isLoading) ? (
-              <div className="grid gap-2 p-2">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <Skeleton key={index} className="h-16 w-full" />
+              <div className="grid gap-2">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <Skeleton key={index} className="h-14 w-full rounded-lg" />
                 ))}
               </div>
             ) : selectedItems.length === 0 && selectedEvents.length === 0 ? (
@@ -477,167 +638,235 @@ export function CalendarPage() {
                 icon={CalendarDays}
                 title="当天没有安排"
                 description="双击日历格子，或点击右上角新建日程。"
-                className="py-10"
+                className="py-12"
                 action={
                   canAdd ? (
                     <Button size="sm" variant="outline" onClick={() => openCreate("EVENT", selectedDate)}>
-                      <Plus /> 新建
+                      <Plus /> 新建日程
                     </Button>
                   ) : undefined
                 }
               />
             ) : (
-              <div className="grid gap-3">
+              <div className="grid min-w-0 gap-4">
                 {selectedItems.length > 0 && (
-                  <div className="grid gap-1">
-                    {selectedItems.map((item) => (
-                      <div
-                        key={item.id}
-                        className="group rounded-lg border border-transparent px-2.5 py-2 transition hover:border-border hover:bg-muted/30"
-                      >
-                        <div className="flex items-start gap-2">
-                          <span
-                            className="mt-1.5 size-2 shrink-0 rounded-full"
-                            style={{ background: item.color ?? "var(--primary)" }}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div
-                              className={cn(
-                                "text-[12px] font-medium leading-5",
-                                item.status === "DONE" && "text-muted-foreground line-through",
+                  <div className="grid min-w-0 gap-2">
+                    <div className="flex items-center justify-between px-1 text-[11px] font-medium text-muted-foreground">
+                      <span>日程与任务</span>
+                      <span className="tabular-nums">{selectedItems.length}</span>
+                    </div>
+                    <div className="grid min-w-0 gap-1.5">
+                      {selectedItems.map((item) => {
+                        const done = item.status === "DONE"
+                        const color = item.color ?? (item.itemType === "TASK" ? "#10b981" : "var(--primary)")
+                        return (
+                          <div
+                            key={item.id}
+                            className={cn(
+                              "group rounded-lg border border-border/70 bg-card p-2.5 transition hover:border-border hover:shadow-xs",
+                              done && "bg-muted/25 opacity-75",
+                            )}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              {canEdit ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    statusMutation.mutate({
+                                      id: item.id,
+                                      status: done ? "OPEN" : "DONE",
+                                    })
+                                  }
+                                  aria-label={done ? "恢复待办" : "标记完成"}
+                                  className={cn(
+                                    "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition",
+                                    done
+                                      ? "border-emerald-500 bg-emerald-500 text-white"
+                                      : "border-muted-foreground/40 hover:border-primary",
+                                  )}
+                                >
+                                  {done && <Check className="size-2.5 stroke-[3]" />}
+                                </button>
+                              ) : (
+                                <span
+                                  className="mt-1.5 size-2 shrink-0 rounded-full"
+                                  style={{ background: color }}
+                                />
                               )}
-                            >
-                              {item.title}
-                            </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
-                              <Clock3 className="size-3" />
-                              {item.allDay ? "全天" : `${formatTime(item.startTime)} - ${formatTime(item.endTime)}`}
-                              <Badge variant={item.itemType === "TASK" ? "success" : "info"}>
-                                {calendarTypeLabels[item.itemType]}
-                              </Badge>
-                              <Badge variant={priorityTone(item.priority)}>
-                                {calendarPriorityLabels[item.priority]}
-                              </Badge>
+
+                              <div className="min-w-0 flex-1">
+                                <div
+                                  className={cn(
+                                    "text-[12.5px] font-medium leading-5 text-foreground",
+                                    done && "text-muted-foreground line-through",
+                                  )}
+                                >
+                                  {item.title}
+                                </div>
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                                  <span className="inline-flex items-center gap-1 tabular-nums">
+                                    <Clock3 className="size-3" />
+                                    {item.allDay
+                                      ? "全天"
+                                      : `${formatTime(item.startTime)}${item.endTime ? ` - ${formatTime(item.endTime)}` : ""}`}
+                                  </span>
+                                  <Badge variant={item.itemType === "TASK" ? "success" : "info"} className="h-4 px-1.5 text-[10px]">
+                                    {calendarTypeLabels[item.itemType]}
+                                  </Badge>
+                                  {item.priority !== "NORMAL" && (
+                                    <Badge variant={priorityTone(item.priority)} className="h-4 px-1.5 text-[10px]">
+                                      {calendarPriorityLabels[item.priority]}
+                                    </Badge>
+                                  )}
+                                </div>
+                                {item.description && (
+                                  <div className="mt-1.5 line-clamp-2 text-[11px] leading-4 text-muted-foreground">
+                                    {item.description}
+                                  </div>
+                                )}
+                              </div>
+
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className="size-6 opacity-50 group-hover:opacity-100"
+                                  >
+                                    <MoreHorizontal className="size-3.5" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  {canEdit && (
+                                    <DropdownMenuItem onSelect={() => openEdit(item)}>
+                                      <Pencil /> 编辑
+                                    </DropdownMenuItem>
+                                  )}
+                                  {canEdit && !done && (
+                                    <DropdownMenuItem
+                                      onSelect={() => statusMutation.mutate({ id: item.id, status: "DONE" })}
+                                    >
+                                      <Check /> 标记完成
+                                    </DropdownMenuItem>
+                                  )}
+                                  {canEdit && done && (
+                                    <DropdownMenuItem
+                                      onSelect={() => statusMutation.mutate({ id: item.id, status: "OPEN" })}
+                                    >
+                                      <RotateCcw /> 恢复待办
+                                    </DropdownMenuItem>
+                                  )}
+                                  {canDelete && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem variant="destructive" onSelect={() => void handleDelete(item)}>
+                                        <Trash2 /> 删除
+                                      </DropdownMenuItem>
+                                    </>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </div>
                           </div>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" className="opacity-50 group-hover:opacity-100">
-                                <MoreHorizontal />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {canEdit && (
-                                <DropdownMenuItem onSelect={() => openEdit(item)}>
-                                  <Pencil /> 编辑
-                                </DropdownMenuItem>
-                              )}
-                              {canEdit && item.status !== "DONE" && (
-                                <DropdownMenuItem
-                                  onSelect={() => statusMutation.mutate({ id: item.id, status: "DONE" })}
-                                >
-                                  <Check /> 标记完成
-                                </DropdownMenuItem>
-                              )}
-                              {canEdit && item.status === "DONE" && (
-                                <DropdownMenuItem
-                                  onSelect={() => statusMutation.mutate({ id: item.id, status: "OPEN" })}
-                                >
-                                  恢复待办
-                                </DropdownMenuItem>
-                              )}
-                              {canDelete && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem variant="destructive" onSelect={() => void handleDelete(item)}>
-                                    <Trash2 /> 删除
-                                  </DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                        {item.description && (
-                          <div className="mt-1 line-clamp-2 pl-4 text-[10px] text-muted-foreground">
-                            {item.description}
-                          </div>
-                        )}
-                        <div className="mt-1 pl-4">
-                          <Badge variant={calendarStatusTone(item.status)}>{calendarStatusLabels[item.status]}</Badge>
-                        </div>
-                      </div>
-                    ))}
+                        )
+                      })}
+                    </div>
                   </div>
                 )}
 
                 {selectedEvents.length > 0 && (
-                  <div className="grid gap-1.5">
-                    <div className="px-1 text-[10px] font-medium tracking-wide text-muted-foreground">
-                      业务事件
+                  <div className="grid min-w-0 gap-2">
+                    <div className="flex items-center justify-between px-1 text-[11px] font-medium text-muted-foreground">
+                      <span>业务事件</span>
+                      <span className="tabular-nums">{selectedEvents.length}</span>
                     </div>
-                    {selectedEvents.map((event) => (
-                      <div
-                        key={`${event.sourceId}-${event.kind}`}
-                        className="group rounded-lg border border-border/60 px-2.5 py-2 transition hover:bg-muted/30"
-                      >
-                        <div className="flex items-start gap-2">
-                          <span
-                            className="mt-1.5 size-2 shrink-0 rounded-full"
-                            style={{ background: timelineModuleColors[event.module] }}
-                          />
-                          <button
-                            type="button"
-                            className="min-w-0 flex-1 text-left"
-                            onClick={() => navigate(event.linkPath)}
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-[12px] font-medium leading-5 group-hover:text-primary">
-                                {event.title}
-                              </span>
-                              {timelineUpcomingKinds.has(event.kind) && !event.past && (
-                                <Badge variant="warning">待关注</Badge>
-                              )}
-                            </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
-                              <span style={{ color: timelineModuleColors[event.module] }}>
-                                {timelineModuleLabels[event.module]}
-                              </span>
-                              <span>· {timelineKindLabels[event.kind] ?? event.kind}</span>
-                              {event.time && <span>· {formatTime(event.time)}</span>}
-                              {event.amount != null && (
-                                <span className="num">· {formatMoney(event.amount, event.currency ?? "CNY")}</span>
-                              )}
-                            </div>
-                            {event.subtitle && (
-                              <div className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">
-                                {event.subtitle}
-                              </div>
+                    <div className="min-w-0 divide-y divide-border/60 overflow-hidden rounded-lg border border-border/70 bg-card">
+                      {selectedEvents.map((event) => {
+                        const moduleColor = timelineModuleColors[event.module] ?? "var(--primary)"
+                        const isUrgent = timelineUpcomingKinds.has(event.kind) && !event.past
+                        return (
+                          <div
+                            key={`${event.sourceId}-${event.kind}`}
+                            className={cn(
+                              "group flex min-w-0 items-start gap-2.5 px-3 py-2.5 transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/35",
+                              isUrgent && "bg-amber-500/[0.04]",
                             )}
-                          </button>
-                          {canAdd && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon-sm" className="opacity-50 group-hover:opacity-100">
-                                  <MoreHorizontal />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onSelect={() => convertEvent(event, "TASK")}>
-                                  <CalendarPlus /> 转为任务
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => convertEvent(event, "EVENT")}>
-                                  <CalendarPlus /> 转为日程
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onSelect={() => navigate(event.linkPath)}>
-                                  查看来源
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                          >
+                            <span
+                              className="mt-1.5 size-2 shrink-0 rounded-full"
+                              style={{ background: moduleColor }}
+                            />
+                            <button
+                              type="button"
+                              className="min-w-0 flex-1 text-left"
+                              onClick={() => setSelectedEvent(event)}
+                            >
+                              <div className="flex min-w-0 items-baseline justify-between gap-2">
+                                <span
+                                  className="min-w-0 flex-1 truncate text-[12.5px] font-medium leading-5 text-foreground group-hover:text-primary"
+                                  title={event.title}
+                                >
+                                  {event.title}
+                                </span>
+                                {event.amount != null && (
+                                  <span className="shrink-0 text-[12px] font-semibold tabular-nums text-foreground">
+                                    {formatMoney(event.amount, event.currency ?? "CNY")}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                                <span className="font-medium" style={{ color: moduleColor }}>
+                                  {timelineModuleLabels[event.module]}
+                                </span>
+                                <span>· {timelineKindLabels[event.kind] ?? event.kind}</span>
+                                {event.time && <span className="tabular-nums">· {formatTime(event.time)}</span>}
+                                {isUrgent && (
+                                  <Badge variant="warning" className="h-4 px-1.5 text-[10px]">
+                                    待关注
+                                  </Badge>
+                                )}
+                              </div>
+                              {event.subtitle && (
+                                <div className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">
+                                  {event.subtitle}
+                                </div>
+                              )}
+                            </button>
+                            {canAdd && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className="size-6 shrink-0 opacity-45 group-hover:opacity-100"
+                                  >
+                                    <MoreHorizontal className="size-3.5" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onSelect={() => convertEvent(event, "TASK")}>
+                                    <CalendarPlus /> 转为任务
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => convertEvent(event, "EVENT")}>
+                                    <CalendarPlus /> 转为日程
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onSelect={() =>
+                                      navigate(event.linkPath, {
+                                        state: { from: { label: "日程", to: "/calendar" } },
+                                      })
+                                    }
+                                  >
+                                    查看来源
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -655,6 +884,87 @@ export function CalendarPage() {
         prefill={prefill}
         onSaved={refresh}
       />
+
+      <Dialog open={Boolean(selectedEvent)} onOpenChange={(open) => !open && setSelectedEvent(null)}>
+        <DialogContent className="sm:max-w-[440px]">
+          {selectedEvent && (() => {
+            const moduleColor = timelineModuleColors[selectedEvent.module] ?? "var(--primary)"
+            const isUrgent = timelineUpcomingKinds.has(selectedEvent.kind) && !selectedEvent.past
+            return (
+              <>
+                <DialogHeader>
+                  <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                    <span className="size-2 rounded-full" style={{ background: moduleColor }} />
+                    <span className="font-medium" style={{ color: moduleColor }}>
+                      {timelineModuleLabels[selectedEvent.module] ?? selectedEvent.module}
+                    </span>
+                    <span>· {timelineKindLabels[selectedEvent.kind] ?? selectedEvent.kind}</span>
+                    {isUrgent && (
+                      <Badge variant="warning" className="h-4 px-1.5 text-[10px]">
+                        待关注
+                      </Badge>
+                    )}
+                  </div>
+                  <DialogTitle className="pt-1 text-base leading-6">{selectedEvent.title}</DialogTitle>
+                  <DialogDescription className="tabular-nums">
+                    {selectedEvent.date}
+                    {selectedEvent.time ? ` ${formatTime(selectedEvent.time)}` : ""}
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="grid gap-3 rounded-lg border border-border/70 bg-muted/25 p-3.5 text-[13px]">
+                  {selectedEvent.amount != null && (
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-muted-foreground">金额</span>
+                      <span className="font-semibold tabular-nums">
+                        {formatMoney(selectedEvent.amount, selectedEvent.currency ?? "CNY")}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="shrink-0 text-muted-foreground">详情</span>
+                    <span className="text-right text-foreground">
+                      {selectedEvent.subtitle || "暂无补充说明"}
+                    </span>
+                  </div>
+                </div>
+
+                <DialogFooter className="gap-2 sm:justify-between">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const path = selectedEvent.linkPath
+                      setSelectedEvent(null)
+                      navigate(path, { state: { from: { label: "日程", to: "/calendar" } } })
+                    }}
+                  >
+                    <ExternalLink className="size-3.5" /> 前往来源页面
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    {canAdd && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const target = selectedEvent
+                          setSelectedEvent(null)
+                          convertEvent(target, "TASK")
+                        }}
+                      >
+                        <CalendarPlus className="size-3.5" /> 转为任务
+                      </Button>
+                    )}
+                    <Button size="sm" onClick={() => setSelectedEvent(null)}>
+                      关闭
+                    </Button>
+                  </div>
+                </DialogFooter>
+              </>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
