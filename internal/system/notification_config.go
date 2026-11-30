@@ -112,6 +112,7 @@ var eventMetas = map[notify.Event]eventMeta{
 	notify.EventOperatingCostExpiring: {"运营成本到期", "服务器、域名等基础设施即将到期或已逾期"},
 	notify.EventMedicalFollowUp:       {"复诊提醒", "就诊记录复诊日期进入提醒窗口"},
 	notify.EventCustomReminder:        {"自定义提醒", "用户或空间设置的定时/周期提醒"},
+	notify.EventSyncFailed:            {"同步失败", "站点收入/签到数据自动同步失败，需要检查 Token 或接口"},
 }
 
 var eventOrder = []notify.Event{
@@ -123,6 +124,7 @@ var eventOrder = []notify.Event{
 	notify.EventOperatingCostExpiring,
 	notify.EventMedicalFollowUp,
 	notify.EventCustomReminder,
+	notify.EventSyncFailed,
 }
 
 type Settings struct {

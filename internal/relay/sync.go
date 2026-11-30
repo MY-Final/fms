@@ -16,6 +16,7 @@ import (
 
 	appErrors "fms-go/internal/common/errors"
 	"fms-go/internal/common/id"
+	"fms-go/internal/common/notify"
 	"fms-go/internal/common/tenant"
 	"fms-go/internal/model"
 
@@ -28,7 +29,8 @@ type SyncCredentials struct {
 	BaseURL       string
 	AccessToken   string
 	APIUserID     string
-	ExcludedUsers string
+	ExcludedUsers  string
+	LastSyncStatus string
 }
 
 type SyncConfigProvider interface {
@@ -61,14 +63,26 @@ type SyncService struct {
 	db       *gorm.DB
 	provider SyncConfigProvider
 	client   *http.Client
+	notifier notify.Notifier
 }
 
-func NewSyncService(db *gorm.DB, provider SyncConfigProvider) *SyncService {
+func NewSyncService(db *gorm.DB, provider SyncConfigProvider, notifier notify.Notifier) *SyncService {
 	return &SyncService{
 		db:       db,
 		provider: provider,
 		client:   &http.Client{Timeout: 25 * time.Second},
+		notifier: notifier,
 	}
+}
+
+// reportFailure 记录失败并在「从成功转为失败」时发一次通知，避免每次重试都打扰。
+func (s *SyncService) reportFailure(ctx context.Context, creds SyncCredentials, message string) {
+	s.provider.RecordSyncResult(ctx, "FAILED", message)
+	if s.notifier == nil || strings.EqualFold(creds.LastSyncStatus, "FAILED") {
+		return
+	}
+	s.notifier.NotifyEvent(ctx, notify.EventSyncFailed,
+		"FMS · 数据同步失败", creds.SiteName+"："+message)
 }
 
 type newAPILogItem struct {
@@ -100,7 +114,7 @@ func (s *SyncService) SyncRevenues(ctx context.Context) (RevenueSyncResultVO, er
 
 	items, err := s.fetchLogs(ctx, creds, 1, 50)
 	if err != nil {
-		s.provider.RecordSyncResult(ctx, "FAILED", "收入同步失败: "+err.Error())
+		s.reportFailure(ctx, creds, "收入同步失败: "+err.Error())
 		return RevenueSyncResultVO{}, appErrors.NewMsg(appErrors.RelaySyncFailed, err.Error())
 	}
 
@@ -163,7 +177,7 @@ func (s *SyncService) SyncRevenues(ctx context.Context) (RevenueSyncResultVO, er
 
 	if len(toInsert) > 0 {
 		if err := s.db.WithContext(ctx).CreateInBatches(toInsert, 100).Error; err != nil {
-			s.provider.RecordSyncResult(ctx, "FAILED", "收入写入失败: "+err.Error())
+			s.reportFailure(ctx, creds, "收入写入失败: "+err.Error())
 			return RevenueSyncResultVO{}, err
 		}
 	}
@@ -193,7 +207,7 @@ func (s *SyncService) SyncCheckins(ctx context.Context) (CheckinSyncResultVO, er
 
 	items, err := s.fetchLogs(ctx, creds, 4, 50)
 	if err != nil {
-		s.provider.RecordSyncResult(ctx, "FAILED", "签到同步失败: "+err.Error())
+		s.reportFailure(ctx, creds, "签到同步失败: "+err.Error())
 		return CheckinSyncResultVO{}, appErrors.NewMsg(appErrors.RelaySyncFailed, err.Error())
 	}
 
@@ -278,7 +292,7 @@ func (s *SyncService) SyncCheckins(ctx context.Context) (CheckinSyncResultVO, er
 		return nil
 	})
 	if err != nil {
-		s.provider.RecordSyncResult(ctx, "FAILED", "签到写入失败: "+err.Error())
+		s.reportFailure(ctx, creds, "签到写入失败: "+err.Error())
 		return CheckinSyncResultVO{}, err
 	}
 

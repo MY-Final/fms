@@ -134,7 +134,7 @@ func main() {
 	checkinHandler := relay.NewCheckinHandler(gdb, checkinSvc)
 	costSvc := relay.NewCostService(gdb)
 	costHandler := relay.NewCostHandler(gdb, costSvc)
-	relaySyncSvc := relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc})
+	relaySyncSvc := relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc}, notificationSvc)
 	relaySyncHandler := relay.NewSyncHandler(gdb, relaySyncSvc)
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
 	medicalMemberSvc := medical.NewMemberService(gdb)

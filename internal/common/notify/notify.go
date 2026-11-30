@@ -14,6 +14,7 @@ const (
 	EventOperatingCostExpiring Event = "OPERATING_COST_EXPIRING"
 	EventMedicalFollowUp       Event = "MEDICAL_FOLLOW_UP"
 	EventCustomReminder        Event = "CUSTOM_REMINDER"
+	EventSyncFailed            Event = "SYNC_FAILED"
 )
 
 // Notifier 由通知服务实现；注册、改密只依赖这个接口，失败不影响主流程。

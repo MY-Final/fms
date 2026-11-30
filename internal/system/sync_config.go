@@ -58,11 +58,12 @@ type SyncTestVO struct {
 }
 
 type SyncCredentials struct {
-	SiteName      string
-	BaseURL       string
-	AccessToken   string
-	APIUserID     string
-	ExcludedUsers string
+	SiteName       string
+	BaseURL        string
+	AccessToken    string
+	APIUserID      string
+	ExcludedUsers  string
+	LastSyncStatus string
 }
 
 type SyncConfigService struct {
@@ -147,7 +148,12 @@ func (s *SyncConfigService) DecryptedConfig(ctx context.Context) (SyncCredential
 	if err != nil {
 		return SyncCredentials{}, appErrors.NewMsg(appErrors.SystemError, "同步 Token 解密失败，请重新配置")
 	}
+	lastStatus := ""
+	if cfg.LastSyncStatus != nil {
+		lastStatus = strings.ToUpper(strings.TrimSpace(*cfg.LastSyncStatus))
+	}
 	return SyncCredentials{
+		LastSyncStatus: lastStatus,
 		SiteName:      cfg.SiteName,
 		BaseURL:       strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/"),
 		AccessToken:   strings.TrimSpace(plainToken),
