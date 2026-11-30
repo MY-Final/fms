@@ -19,6 +19,9 @@ export const sendResetCode = (email: string) => api.post<void>('/auth/password/c
 
 export const me = () => api.get<CurrentUserVO>('/auth/me')
 
+export const updateProfile = (payload: { nickname: string }) =>
+  api.put<void>('/auth/profile', payload)
+
 export const myTenants = () => api.get<TenantVO[]>('/auth/tenants')
 
 export const switchTenant = (tenantId: string) =>

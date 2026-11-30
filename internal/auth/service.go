@@ -155,6 +155,31 @@ func (s *Service) SwitchTenant(ctx context.Context, session *cauth.Session, oldT
 	return s.buildLoginVO(ctx, user, token, newSession, tenants)
 }
 
+// UpdateProfile 修改当前用户的昵称，并同步更新当前空间内的成员昵称。
+func (s *Service) UpdateProfile(ctx context.Context, session *cauth.Session, dto ProfileUpdateDTO) error {
+	if session == nil || session.UserID == 0 {
+		return appErrors.New(appErrors.Unauthorized)
+	}
+	nickname := strings.TrimSpace(dto.Nickname)
+	user := s.findByID(ctx, session.UserID)
+	if user == nil {
+		return appErrors.New(appErrors.UserNotFound)
+	}
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&model.SysUser{}).Where("id = ?", user.ID).
+			Update("nickname", nickname).Error; err != nil {
+			return err
+		}
+		if session.TenantID == nil {
+			return nil
+		}
+		return tx.WithContext(tenant.WithIgnore(ctx)).
+			Model(&model.SysUserTenant{}).
+			Where("user_id = ? AND tenant_id = ?", user.ID, *session.TenantID).
+			Update("nickname_in_tenant", nickname).Error
+	})
+}
+
 func (s *Service) CurrentUser(ctx context.Context, session *cauth.Session) (CurrentUserVO, error) {
 	user := s.findByID(ctx, session.UserID)
 	if user == nil {

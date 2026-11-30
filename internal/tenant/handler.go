@@ -16,10 +16,12 @@ type Handler struct {
 	members *MemberService
 	roles   *RoleService
 	invites *InviteService
+	info    *InfoService
 }
 
-func NewHandler(db *gorm.DB, members *MemberService, roles *RoleService, invites *InviteService) *Handler {
-	return &Handler{db: db, members: members, roles: roles, invites: invites}
+func NewHandler(db *gorm.DB, members *MemberService, roles *RoleService, invites *InviteService,
+	info *InfoService) *Handler {
+	return &Handler{db: db, members: members, roles: roles, invites: invites, info: info}
 }
 
 func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
@@ -32,6 +34,9 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	roleAdd := cauth.RequirePermission(h.db, "system:role:add")
 	roleEdit := cauth.RequirePermission(h.db, "system:role:edit")
 	roleDelete := cauth.RequirePermission(h.db, "system:role:delete")
+	tenantEdit := cauth.RequirePermission(h.db, "system:tenant:edit")
+
+	tenant.PUT("/info", tenantEdit, h.UpdateTenantInfo)
 
 	tenant.GET("/members", memberQuery, h.ListMembers)
 	tenant.POST("/members", memberAdd, h.AddMember)
@@ -47,6 +52,25 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	tenant.POST("/invites", memberAdd, h.CreateInvite)
 	tenant.GET("/invites", memberQuery, h.ListInvites)
 	tenant.DELETE("/invites/:inviteId", memberDelete, h.RevokeInvite)
+}
+
+// UpdateTenantInfo 修改当前空间名称。
+func (h *Handler) UpdateTenantInfo(c *gin.Context) {
+	var dto TenantInfoUpdateDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.Required(dto.TenantName, "空间名称不能为空") },
+		func() string { return web.MaxLen(dto.TenantName, 64, "空间名称最多 64 个字符") },
+	) {
+		return
+	}
+	if err := h.info.Rename(c.Request.Context(), cauth.CurrentTenant(c), dto.TenantName); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
 }
 
 func (h *Handler) ListMembers(c *gin.Context) {

@@ -31,6 +31,11 @@ type InviteCreateDTO struct {
 	MaxUses    *int    `json:"maxUses"`
 }
 
+// TenantInfoUpdateDTO 空间重命名；只开放名称，编码与所有者不做自助修改。
+type TenantInfoUpdateDTO struct {
+	TenantName string `json:"tenantName"`
+}
+
 type InviteVO struct {
 	ID         api.ID   `json:"id"`
 	InviteCode string   `json:"inviteCode"`

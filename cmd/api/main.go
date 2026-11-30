@@ -101,7 +101,7 @@ func main() {
 	inviteSvc := tenant.NewInviteService(gdb)
 	memberSvc := tenant.NewMemberService(gdb)
 	roleSvc := tenant.NewRoleService(gdb)
-	tenantHandler := tenant.NewHandler(gdb, memberSvc, roleSvc, inviteSvc)
+	tenantHandler := tenant.NewHandler(gdb, memberSvc, roleSvc, inviteSvc, tenant.NewInfoService(gdb))
 	authSvc := auth.NewService(gdb, rdb, store, mailSvc, provisionSvc, inviteSvc, notificationSvc)
 	authHandler := auth.NewHandler(authSvc, inviteSvc)
 

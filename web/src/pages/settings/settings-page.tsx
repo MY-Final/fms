@@ -17,9 +17,10 @@ import {
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
-import { changePassword } from "@/api/auth"
+import { changePassword, updateProfile } from "@/api/auth"
 import { fetchMailConfig, sendTestMail, updateMailConfig } from "@/api/mail"
 import { fetchSyncConfig, testSyncConfig, updateSyncConfig } from "@/api/relay"
+import { renameTenant } from "@/api/system"
 import { NotificationSettings } from "@/pages/settings/notification-settings"
 import { DataManagementCard } from "@/pages/settings/data-management-card"
 import { Badge } from "@/components/ui/badge"
@@ -44,11 +45,60 @@ import { formatDateTime } from "@/lib/format"
 import type { MailConfigPayload, MailConfigVO } from "@/types/mail"
 
 export function SettingsPage() {
-  const { user, hasPermission, clearSession } = useAuth()
+  const { user, hasPermission, clearSession, refresh } = useAuth()
   const navigate = useNavigate()
   const canMail = hasPermission(permissionCodes.mailConfig)
   const canNotify = hasPermission(permissionCodes.notifyConfig)
   const canSync = hasPermission(permissionCodes.syncConfig)
+  const canRenameTenant = hasPermission("system:tenant:edit")
+
+  const [nickname, setNickname] = useState("")
+  const [tenantName, setTenantName] = useState("")
+  const [savingNickname, setSavingNickname] = useState(false)
+  const [savingTenant, setSavingTenant] = useState(false)
+
+  useEffect(() => {
+    setNickname(user?.nickname ?? "")
+  }, [user?.nickname])
+
+  useEffect(() => {
+    setTenantName(user?.tenantName ?? "")
+  }, [user?.tenantName])
+
+  const saveNickname = async () => {
+    const value = nickname.trim()
+    if (!value) {
+      toast.error("昵称不能为空")
+      return
+    }
+    setSavingNickname(true)
+    try {
+      await updateProfile({ nickname: value })
+      await refresh()
+      toast.success("昵称已更新")
+    } finally {
+      setSavingNickname(false)
+    }
+  }
+
+  const saveTenantName = async () => {
+    const value = tenantName.trim()
+    if (!value) {
+      toast.error("空间名称不能为空")
+      return
+    }
+    setSavingTenant(true)
+    try {
+      await renameTenant(value)
+      await refresh()
+      toast.success("空间名称已更新")
+    } finally {
+      setSavingTenant(false)
+    }
+  }
+
+  const nicknameChanged = nickname.trim() !== (user?.nickname ?? "")
+  const tenantChanged = tenantName.trim() !== (user?.tenantName ?? "")
 
   const defaultTab = "account"
 
@@ -112,6 +162,24 @@ export function SettingsPage() {
                     </span>
                   </InfoRow>
                 </div>
+                <div className="mt-4 flex items-end gap-2 border-t border-border pt-4">
+                  <Field label="昵称" className="flex-1" hint="最多 32 个字符">
+                    <Input
+                      value={nickname}
+                      maxLength={32}
+                      placeholder="显示名称"
+                      onChange={(event) => setNickname(event.target.value)}
+                    />
+                  </Field>
+                  <Button
+                    size="sm"
+                    disabled={savingNickname || !nicknameChanged}
+                    onClick={() => void saveNickname()}
+                  >
+                    <Save />
+                    {savingNickname ? "保存中…" : "保存"}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
 
@@ -139,6 +207,26 @@ export function SettingsPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-2">
+                {canRenameTenant && (
+                  <div className="flex items-end gap-2 border-b border-border pb-4 sm:col-span-2">
+                    <Field label="空间名称" className="flex-1" hint="最多 64 个字符">
+                      <Input
+                        value={tenantName}
+                        maxLength={64}
+                        placeholder="例如 我的家"
+                        onChange={(event) => setTenantName(event.target.value)}
+                      />
+                    </Field>
+                    <Button
+                      size="sm"
+                      disabled={savingTenant || !tenantChanged}
+                      onClick={() => void saveTenantName()}
+                    >
+                      <Save />
+                      {savingTenant ? "保存中…" : "保存"}
+                    </Button>
+                  </div>
+                )}
                 <div className="rounded-xl border border-border bg-muted/20 p-4">
                   <div className="flex items-center gap-2 text-[12px] font-medium">
                     <Building2 className="size-4 text-muted-foreground" />

@@ -20,6 +20,11 @@ type PasswordChangeDTO struct {
 	NewPassword string `json:"newPassword"`
 }
 
+// ProfileUpdateDTO 只允许改昵称；账号、邮箱等标识不做自助修改。
+type ProfileUpdateDTO struct {
+	Nickname string `json:"nickname"`
+}
+
 type EmailCodeDTO struct {
 	Email string `json:"email"`
 }

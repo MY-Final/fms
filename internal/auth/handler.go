@@ -80,6 +80,24 @@ func (h *Handler) Me(c *gin.Context) {
 	api.OK(c, vo)
 }
 
+func (h *Handler) UpdateProfile(c *gin.Context) {
+	var dto ProfileUpdateDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.Required(dto.Nickname, "昵称不能为空") },
+		func() string { return web.MaxLen(dto.Nickname, 32, "昵称最多 32 个字符") },
+	) {
+		return
+	}
+	if err := h.svc.UpdateProfile(c.Request.Context(), cauth.SessionFrom(c), dto); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
 func (h *Handler) Logout(c *gin.Context) {
 	session := cauth.SessionFrom(c)
 	token := cauth.BearerToken(c.GetHeader("Authorization"))
