@@ -55,6 +55,7 @@ var SoftDeleteTables = map[string]bool{
 	"relay_customer":          true,
 	"site_revenue":            true,
 	"site_checkin_reward":     true,
+	"site_checkin_detail":     true,
 	"site_operating_cost":     true,
 	"relay_platform_inventory": true,
 	"relay_sync_config":       true,

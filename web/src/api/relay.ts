@@ -1,11 +1,13 @@
 import { api } from './http'
 import type { PageResult } from '@/types/api'
 import type {
+  CheckinLeaderboardItemVO,
   RelayRechargePayload,
   RelayRechargeQuery,
   RelayRechargeStatsVO,
   RelayRechargeVO,
   RelaySettlePayload,
+  SiteCheckinDetailVO,
   SiteCheckinPayload,
   SiteCheckinQuery,
   SiteCheckinStatsVO,
@@ -71,6 +73,16 @@ export const fetchSiteCheckinStats = () =>
 
 export const fetchSiteCheckinSites = () =>
   api.get<string[]>('/relay/checkins/sites')
+
+export const fetchSiteCheckinDetails = (params: { siteName?: string; date?: string; keyword?: string }) =>
+  api.get<SiteCheckinDetailVO[]>('/relay/checkins/details', { params })
+
+export const fetchSiteCheckinLeaderboard = (params: {
+  siteName?: string
+  fromDate?: string
+  toDate?: string
+  keyword?: string
+}) => api.get<CheckinLeaderboardItemVO[]>('/relay/checkins/leaderboard', { params })
 
 export const createSiteCheckin = (payload: SiteCheckinPayload) =>
   api.post<string>('/relay/checkins', payload)

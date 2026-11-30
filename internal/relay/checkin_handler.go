@@ -28,6 +28,8 @@ func (h *CheckinHandler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.GET("", query, h.Page)
 	group.GET("/stats", query, h.Stats)
 	group.GET("/sites", query, h.Sites)
+	group.GET("/details", query, h.Details)
+	group.GET("/leaderboard", query, h.Leaderboard)
 	group.POST("", add, h.Create)
 	group.PUT("/:id", edit, h.Update)
 	group.DELETE("/:id", deletePerm, h.Delete)
@@ -61,6 +63,40 @@ func (h *CheckinHandler) Stats(c *gin.Context) {
 
 func (h *CheckinHandler) Sites(c *gin.Context) {
 	vo, err := h.svc.Sites(c.Request.Context())
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, vo)
+}
+
+func (h *CheckinHandler) Details(c *gin.Context) {
+	siteName := c.Query("siteName")
+	keyword := c.Query("keyword")
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(siteName, 100, "站点名称最多 100 个字符") },
+		func() string { return web.MaxLen(keyword, 64, "关键词最多 64 个字符") },
+	) {
+		return
+	}
+	date, ok := parseDate(c, "date")
+	if !ok {
+		return
+	}
+	vo, err := h.svc.Details(c.Request.Context(), siteName, date, keyword)
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, vo)
+}
+
+func (h *CheckinHandler) Leaderboard(c *gin.Context) {
+	query, ok := h.parseQuery(c)
+	if !ok {
+		return
+	}
+	vo, err := h.svc.Leaderboard(c.Request.Context(), query)
 	if err != nil {
 		api.Fail(c, err)
 		return

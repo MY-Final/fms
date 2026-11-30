@@ -4,6 +4,7 @@ import {
   BarChart3,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   Gift,
   Info,
   MoreHorizontal,
@@ -12,8 +13,10 @@ import {
   RefreshCw,
   SearchX,
   Trash2,
+  Trophy,
+  Users,
 } from "lucide-react"
-import { useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import {
   Area,
   AreaChart,
@@ -26,6 +29,8 @@ import { toast } from "sonner"
 
 import {
   deleteSiteCheckin,
+  fetchSiteCheckinDetails,
+  fetchSiteCheckinLeaderboard,
   fetchSiteCheckinPage,
   fetchSiteCheckinSites,
   fetchSiteCheckinStats,
@@ -38,8 +43,17 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { TablePagination } from "@/components/shared/table-pagination"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,7 +79,7 @@ import {
 } from "@/components/ui/table"
 import { useAuth } from "@/lib/auth"
 import { permissionCodes } from "@/lib/constants"
-import { formatDate, formatMoney } from "@/lib/format"
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 import { CheckinFormDialog } from "@/pages/relay/checkin-form-dialog"
@@ -83,8 +97,10 @@ function formatQuota(value: number | undefined) {
 export function CheckinPage() {
   const { hasPermission } = useAuth()
   const confirm = useConfirm()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [tab, setTab] = useState<"summary" | "leaderboard">("summary")
   const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [siteName, setSiteName] = useState("")
@@ -93,6 +109,7 @@ export function CheckinPage() {
   const [size, setSize] = useState(20)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<SiteCheckinVO | null>(null)
+  const [detailTarget, setDetailTarget] = useState<{ siteName: string; date: string; count: number } | null>(null)
   const [chartCollapsed, setChartCollapsed] = useState(false)
   const [rangeDays, setRangeDays] = useState<7 | 30>(14 as never)
 
@@ -111,6 +128,11 @@ export function CheckinPage() {
       queryClient.invalidateQueries({ queryKey: ["site-checkin-stats"] })
       queryClient.invalidateQueries({ queryKey: ["site-checkin-sites"] })
       queryClient.invalidateQueries({ queryKey: ["site-checkin-trend"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-checkins"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-checkin-stats"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-checkin-analytics"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-checkin-details"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-checkin-leaderboard"] })
     },
   })
 
@@ -152,6 +174,28 @@ export function CheckinPage() {
     placeholderData: (previous) => previous,
   })
 
+  const leaderboardQuery = useQuery({
+    queryKey: ["relay-checkin-leaderboard", debouncedKeyword, siteName, dateRange.from, dateRange.to],
+    queryFn: () =>
+      fetchSiteCheckinLeaderboard({
+        keyword: debouncedKeyword || undefined,
+        siteName: siteName || undefined,
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
+      }),
+    enabled: tab === "leaderboard",
+  })
+
+  const detailsQuery = useQuery({
+    queryKey: ["relay-checkin-details", detailTarget?.siteName, detailTarget?.date],
+    queryFn: () =>
+      fetchSiteCheckinDetails({
+        siteName: detailTarget?.siteName,
+        date: detailTarget?.date,
+      }),
+    enabled: Boolean(detailTarget),
+  })
+
   const stats = statsQuery.data
   const records = listQuery.data?.records ?? []
   const analyticsRecords = analyticsQuery.data?.records ?? []
@@ -189,6 +233,8 @@ export function CheckinPage() {
     void queryClient.invalidateQueries({ queryKey: ["relay-checkin-stats"] })
     void queryClient.invalidateQueries({ queryKey: ["relay-checkin-analytics"] })
     void queryClient.invalidateQueries({ queryKey: ["relay-checkin-sites"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-details"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-leaderboard"] })
   }
 
   const deleteMutation = useMutation({
@@ -450,6 +496,18 @@ export function CheckinPage() {
 
       <Card className="gap-0 py-0">
         <div className="flex flex-col gap-3 border-b border-border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Tabs value={tab} onValueChange={(v) => setTab(v as "summary" | "leaderboard")}>
+              <TabsList>
+                <TabsTrigger value="summary" className="gap-1.5">
+                  <Gift className="size-3.5" /> 每日汇总
+                </TabsTrigger>
+                <TabsTrigger value="leaderboard" className="gap-1.5">
+                  <Trophy className="size-3.5" /> 签到排行
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
               value={keyword}
@@ -457,7 +515,7 @@ export function CheckinPage() {
                 setKeyword(value)
                 setPage(1)
               }}
-              placeholder="搜索站点、用户或备注…"
+              placeholder={tab === "leaderboard" ? "搜索用户名…" : "搜索站点、用户或备注…"}
               className="w-full sm:w-[260px]"
             />
             <Select
@@ -502,7 +560,80 @@ export function CheckinPage() {
           </div>
         </div>
 
-        {listQuery.isLoading ? (
+        {tab === "leaderboard" ? (
+          leaderboardQuery.isLoading ? (
+            <TableRowSkeleton rows={6} columns={7} />
+          ) : (leaderboardQuery.data ?? []).length === 0 ? (
+            <EmptyState
+              icon={Trophy}
+              title="暂无签到排行数据"
+              description="点击右上角「同步数据」即可从上游系统日志拉取每个人的签到明细。"
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-16 pl-4">排名</TableHead>
+                  <TableHead>用户名</TableHead>
+                  <TableHead>站点</TableHead>
+                  <TableHead className="text-right">签到次数</TableHead>
+                  <TableHead className="text-right">累计领取</TableHead>
+                  <TableHead className="text-right">参考成本</TableHead>
+                  <TableHead>客户转化</TableHead>
+                  <TableHead className="pr-4 text-right">最近签到</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(leaderboardQuery.data ?? []).map((item) => (
+                  <TableRow key={`${item.siteName}-${item.username}`}>
+                    <TableCell className="pl-4">
+                      <Badge
+                        variant={item.rank <= 3 ? (item.rank === 1 ? "warning" : "info") : "muted"}
+                        className="num"
+                      >
+                        #{item.rank}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-medium">{item.username}</TableCell>
+                    <TableCell>
+                      <PlatformBadge platform={item.siteName} />
+                    </TableCell>
+                    <TableCell className="num text-right font-semibold">{item.checkinCount}</TableCell>
+                    <TableCell className="num text-right font-semibold text-foreground">
+                      {formatQuota(item.totalQuota)} 🥚
+                    </TableCell>
+                    <TableCell className="num text-right text-muted-foreground">
+                      {formatMoney(item.totalEstimatedCost)}
+                    </TableCell>
+                    <TableCell>
+                      {item.paidOrderCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(`/relay/revenues?customer=${encodeURIComponent(item.username)}`, {
+                              state: { from: { label: "签到奖励", to: "/relay/checkins" } },
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-full transition-opacity hover:opacity-80"
+                        >
+                          <Badge variant="success" className="num gap-1">
+                            已消费 {formatMoney(item.paidAmount)} · {item.paidOrderCount}单
+                            <ExternalLink className="size-2.5" />
+                          </Badge>
+                        </button>
+                      ) : (
+                        <Badge variant="muted">纯签到</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="num pr-4 text-right text-[12px] text-muted-foreground">
+                      {item.lastCheckinTime ? formatDateTime(item.lastCheckinTime) : "—"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )
+        ) : listQuery.isLoading ? (
           <TableRowSkeleton rows={6} columns={6} />
         ) : records.length === 0 ? (
           <EmptyState
@@ -533,7 +664,17 @@ export function CheckinPage() {
               </TableHeader>
               <TableBody>
                 {records.map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow
+                    key={item.id}
+                    className="cursor-pointer"
+                    onClick={() =>
+                      setDetailTarget({
+                        siteName: item.siteName,
+                        date: item.checkinDate.slice(0, 10),
+                        count: item.checkinCount,
+                      })
+                    }
+                  >
                     <TableCell className="max-w-[220px] pl-4">
                       <PlatformBadge platform={item.siteName} />
                       <div className="mt-1 truncate text-[11px] text-muted-foreground">
@@ -541,7 +682,12 @@ export function CheckinPage() {
                       </div>
                     </TableCell>
                     <TableCell className="num text-[12px]">{formatDate(item.checkinDate)}</TableCell>
-                    <TableCell className="num text-right">{item.checkinCount}</TableCell>
+                    <TableCell className="num text-right">
+                      <span className="inline-flex items-center gap-1 font-medium text-primary">
+                        <Users className="size-3" />
+                        {item.checkinCount}
+                      </span>
+                    </TableCell>
                     <TableCell className="num text-right font-semibold text-foreground">
                       {formatQuota(item.quotaAmount)} {item.quotaCurrency}
                     </TableCell>
@@ -551,7 +697,7 @@ export function CheckinPage() {
                     <TableCell className="max-w-[220px] truncate text-[12px] text-muted-foreground">
                       {item.remark || "—"}
                     </TableCell>
-                    <TableCell className="pr-4 text-right">
+                    <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon-sm" aria-label="签到操作">
@@ -559,6 +705,17 @@ export function CheckinPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              setDetailTarget({
+                                siteName: item.siteName,
+                                date: item.checkinDate.slice(0, 10),
+                                count: item.checkinCount,
+                              })
+                            }
+                          >
+                            <Users /> 查看签到名单
+                          </DropdownMenuItem>
                           {canEdit && (
                             <DropdownMenuItem
                               onSelect={() => {
@@ -608,6 +765,69 @@ export function CheckinPage() {
         checkin={editing}
         onSaved={refresh}
       />
+
+      <Dialog open={Boolean(detailTarget)} onOpenChange={(open) => !open && setDetailTarget(null)}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="size-4 text-primary" />
+              <span>当日签到名单</span>
+              {detailTarget && (
+                <Badge variant="muted" className="num">
+                  {detailTarget.siteName} · {detailTarget.date}
+                </Badge>
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              展示当天同步自上游系统日志的用户签到明细（共 {detailsQuery.data?.length ?? detailTarget?.count ?? 0} 条）。
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="scrollbar-thin max-h-[60dvh] overflow-y-auto rounded-lg border border-border">
+            {detailsQuery.isLoading ? (
+              <div className="grid gap-2 p-4">
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <Skeleton key={idx} className="h-9 w-full" />
+                ))}
+              </div>
+            ) : (detailsQuery.data ?? []).length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="暂无签到人员明细"
+                description="请点击页面右上角「同步数据」，系统会自动拉取每位用户的签到记录。"
+                className="py-10"
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="pl-4">用户名</TableHead>
+                    <TableHead>签到时间</TableHead>
+                    <TableHead className="text-right">奖励额度</TableHead>
+                    <TableHead className="pr-4 text-right">参考成本</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(detailsQuery.data ?? []).map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="pl-4 font-medium">{row.username}</TableCell>
+                      <TableCell className="num text-[12px] text-muted-foreground">
+                        {row.checkinTime ? formatDateTime(row.checkinTime) : formatDate(row.checkinDate)}
+                      </TableCell>
+                      <TableCell className="num text-right font-semibold">
+                        {formatQuota(row.quotaAmount)} {row.quotaCurrency}
+                      </TableCell>
+                      <TableCell className="num pr-4 text-right text-muted-foreground">
+                        {row.estimatedCost == null ? "—" : formatMoney(row.estimatedCost)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

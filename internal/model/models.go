@@ -606,6 +606,23 @@ type SiteCheckinReward struct {
 
 func (SiteCheckinReward) TableName() string { return "site_checkin_reward" }
 
+type SiteCheckinDetail struct {
+	Base
+	TenantID       int64               `gorm:"column:tenant_id"`
+	SiteName       string              `gorm:"column:site_name"`
+	CheckinDate    time.Time           `gorm:"column:checkin_date"`
+	CheckinTime    *time.Time          `gorm:"column:checkin_time"`
+	Username       string              `gorm:"column:username"`
+	UpstreamUserID *int64              `gorm:"column:upstream_user_id"`
+	QuotaAmount    decimal.Decimal     `gorm:"column:quota_amount"`
+	QuotaCurrency  string              `gorm:"column:quota_currency"`
+	RawQuota       *int64              `gorm:"column:raw_quota"`
+	EstimatedCost  decimal.NullDecimal `gorm:"column:estimated_cost"`
+	ExternalID     int64               `gorm:"column:external_id"`
+}
+
+func (SiteCheckinDetail) TableName() string { return "site_checkin_detail" }
+
 type SiteOperatingCost struct {
 	Base
 	TenantID     int64           `gorm:"column:tenant_id"`

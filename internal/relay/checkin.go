@@ -283,3 +283,156 @@ func toCheckinVO(row model.SiteCheckinReward) CheckinVO {
 		UpdateTime:    api.Time{Time: row.UpdateTime},
 	}
 }
+
+type CheckinDetailVO struct {
+	ID             api.ID       `json:"id"`
+	SiteName       string       `json:"siteName"`
+	CheckinDate    api.Date     `json:"checkinDate"`
+	CheckinTime    *api.Time    `json:"checkinTime"`
+	Username       string       `json:"username"`
+	UpstreamUserID *int64       `json:"upstreamUserId"`
+	QuotaAmount    api.Decimal  `json:"quotaAmount"`
+	QuotaCurrency  string       `json:"quotaCurrency"`
+	EstimatedCost  *api.Decimal `json:"estimatedCost"`
+}
+
+type CheckinLeaderboardItemVO struct {
+	Rank               int         `json:"rank"`
+	Username           string      `json:"username"`
+	SiteName           string      `json:"siteName"`
+	CheckinCount       int64       `json:"checkinCount"`
+	TotalQuota         api.Decimal `json:"totalQuota"`
+	TotalEstimatedCost api.Decimal `json:"totalEstimatedCost"`
+	LastCheckinTime    *api.Time   `json:"lastCheckinTime"`
+	PaidOrderCount     int64       `json:"paidOrderCount"`
+	PaidAmount         api.Decimal `json:"paidAmount"`
+}
+
+func (s *CheckinService) Details(ctx context.Context, siteName string, date *api.Date, keyword string) ([]CheckinDetailVO, error) {
+	q := s.db.WithContext(ctx).Model(&model.SiteCheckinDetail{})
+	if site := strings.TrimSpace(siteName); site != "" {
+		q = q.Where("site_name = ?", site)
+	}
+	if date != nil && !date.IsZero() {
+		q = q.Where("checkin_date = ?", date.Time)
+	}
+	if kw := strings.TrimSpace(keyword); kw != "" {
+		q = q.Where("username LIKE ?", "%"+kw+"%")
+	}
+	var rows []model.SiteCheckinDetail
+	if err := q.Order("checkin_time DESC").Order("quota_amount DESC").Order("id DESC").
+		Limit(500).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]CheckinDetailVO, 0, len(rows))
+	for _, row := range rows {
+		var ct *api.Time
+		if row.CheckinTime != nil {
+			t := api.Time{Time: *row.CheckinTime}
+			ct = &t
+		}
+		var est *api.Decimal
+		if row.EstimatedCost.Valid {
+			v := api.Decimal{Decimal: row.EstimatedCost.Decimal}
+			est = &v
+		}
+		out = append(out, CheckinDetailVO{
+			ID:             api.ID(row.ID),
+			SiteName:       row.SiteName,
+			CheckinDate:    api.Date{Time: row.CheckinDate},
+			CheckinTime:    ct,
+			Username:       row.Username,
+			UpstreamUserID: row.UpstreamUserID,
+			QuotaAmount:    api.Decimal{Decimal: row.QuotaAmount},
+			QuotaCurrency:  row.QuotaCurrency,
+			EstimatedCost:  est,
+		})
+	}
+	return out, nil
+}
+
+func (s *CheckinService) Leaderboard(ctx context.Context, query CheckinQueryDTO) ([]CheckinLeaderboardItemVO, error) {
+	if query.FromDate != nil && query.ToDate != nil && query.FromDate.Time.After(query.ToDate.Time) {
+		return nil, appErrors.New(appErrors.SiteCheckinDateInvalid)
+	}
+	type aggRow struct {
+		Username           string
+		SiteName           string
+		CheckinCount       int64
+		TotalQuota         decimal.Decimal
+		TotalEstimatedCost decimal.Decimal
+		LastCheckinTime    *time.Time
+	}
+	q := s.db.WithContext(ctx).Model(&model.SiteCheckinDetail{}).
+		Select("username, MAX(site_name) AS site_name, COUNT(*) AS checkin_count, COALESCE(SUM(quota_amount), 0) AS total_quota, COALESCE(SUM(estimated_cost), 0) AS total_estimated_cost, MAX(checkin_time) AS last_checkin_time")
+	if site := strings.TrimSpace(query.SiteName); site != "" {
+		q = q.Where("site_name = ?", site)
+	}
+	if kw := strings.TrimSpace(query.Keyword); kw != "" {
+		q = q.Where("username LIKE ?", "%"+kw+"%")
+	}
+	if query.FromDate != nil {
+		q = q.Where("checkin_date >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("checkin_date <= ?", query.ToDate.Time)
+	}
+	var rows []aggRow
+	if err := q.Group("username").
+		Order("checkin_count DESC").Order("total_quota DESC").
+		Limit(200).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	type paidStat struct {
+		Count  int64
+		Amount decimal.Decimal
+	}
+	paidByUser := make(map[string]paidStat)
+	if len(rows) > 0 {
+		names := make([]string, 0, len(rows))
+		for _, r := range rows {
+			names = append(names, r.Username)
+		}
+		type revRow struct {
+			CustomerName string
+			OrderCount   int64
+			TotalAmount  decimal.Decimal
+		}
+		var revRows []revRow
+		if err := s.db.WithContext(ctx).Model(&model.SiteRevenue{}).
+			Select("customer_name, COUNT(*) AS order_count, COALESCE(SUM(amount), 0) AS total_amount").
+			Where("customer_name IN ? AND status <> ?", names, "CANCELLED").
+			Group("customer_name").
+			Scan(&revRows).Error; err == nil {
+			for _, rr := range revRows {
+				paidByUser[rr.CustomerName] = paidStat{
+					Count:  rr.OrderCount,
+					Amount: rr.TotalAmount,
+				}
+			}
+		}
+	}
+
+	out := make([]CheckinLeaderboardItemVO, 0, len(rows))
+	for i, r := range rows {
+		var lastTime *api.Time
+		if r.LastCheckinTime != nil {
+			t := api.Time{Time: *r.LastCheckinTime}
+			lastTime = &t
+		}
+		paid := paidByUser[r.Username]
+		out = append(out, CheckinLeaderboardItemVO{
+			Rank:               i + 1,
+			Username:           r.Username,
+			SiteName:           r.SiteName,
+			CheckinCount:       r.CheckinCount,
+			TotalQuota:         api.Decimal{Decimal: r.TotalQuota.Round(4)},
+			TotalEstimatedCost: api.Decimal{Decimal: r.TotalEstimatedCost.Round(2)},
+			LastCheckinTime:    lastTime,
+			PaidOrderCount:     paid.Count,
+			PaidAmount:         api.Decimal{Decimal: paid.Amount.Round(2)},
+		})
+	}
+	return out, nil
+}

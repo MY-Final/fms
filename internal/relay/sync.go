@@ -218,6 +218,7 @@ func (s *SyncService) SyncCheckins(ctx context.Context) (CheckinSyncResultVO, er
 		quota float64
 	}
 	byDay := make(map[string]*dayAgg)
+	detailRows := make([]model.SiteCheckinDetail, 0)
 	matched := 0
 
 	for _, it := range items {
@@ -239,7 +240,9 @@ func (s *SyncService) SyncCheckins(ctx context.Context) (CheckinSyncResultVO, er
 		if err != nil || val <= 0 {
 			continue
 		}
-		day := time.Unix(it.CreatedAt, 0).In(loc).Format("2006-01-02")
+		ts := time.Unix(it.CreatedAt, 0).In(loc)
+		day := ts.Format("2006-01-02")
+		dayTime, _ := time.ParseInLocation("2006-01-02", day, loc)
 		agg := byDay[day]
 		if agg == nil {
 			agg = &dayAgg{}
@@ -248,6 +251,33 @@ func (s *SyncService) SyncCheckins(ctx context.Context) (CheckinSyncResultVO, er
 		agg.count++
 		agg.quota += val
 		matched++
+
+		username := strings.TrimSpace(it.Username)
+		if username == "" {
+			username = fmt.Sprintf("user#%d", it.UserID)
+		}
+		var uidPtr *int64
+		if it.UserID > 0 {
+			u := it.UserID
+			uidPtr = &u
+		}
+		q := math.Round(val*10000) / 10000
+		rawQ := int64(math.Round(val * 500000))
+		estCost := decimal.NewFromFloat(math.Round(val*100) / 100)
+		detailRows = append(detailRows, model.SiteCheckinDetail{
+			Base:           model.Base{ID: id.Next()},
+			TenantID:       tenantID,
+			SiteName:       creds.SiteName,
+			CheckinDate:    dayTime,
+			CheckinTime:    &ts,
+			Username:       username,
+			UpstreamUserID: uidPtr,
+			QuotaAmount:    decimal.NewFromFloat(q),
+			QuotaCurrency:  "🥚",
+			RawQuota:       &rawQ,
+			EstimatedCost:  decimal.NullDecimal{Decimal: estCost, Valid: true},
+			ExternalID:     it.ID,
+		})
 	}
 
 	days := make([]string, 0, len(byDay))
@@ -287,7 +317,33 @@ func (s *SyncService) SyncCheckins(ctx context.Context) (CheckinSyncResultVO, er
 			totalQuota += q
 		}
 		if len(rows) > 0 {
-			return tx.CreateInBatches(rows, 100).Error
+			if err := tx.CreateInBatches(rows, 100).Error; err != nil {
+				return err
+			}
+		}
+		if len(detailRows) > 0 {
+			var existingIDs []int64
+			if err := tx.Model(&model.SiteCheckinDetail{}).
+				Where("site_name = ?", creds.SiteName).
+				Pluck("external_id", &existingIDs).Error; err != nil {
+				return err
+			}
+			existingMap := make(map[int64]bool, len(existingIDs))
+			for _, eid := range existingIDs {
+				existingMap[eid] = true
+			}
+			toInsert := make([]model.SiteCheckinDetail, 0, len(detailRows))
+			for _, d := range detailRows {
+				if d.ExternalID > 0 && existingMap[d.ExternalID] {
+					continue
+				}
+				toInsert = append(toInsert, d)
+			}
+			if len(toInsert) > 0 {
+				if err := tx.CreateInBatches(toInsert, 200).Error; err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})
