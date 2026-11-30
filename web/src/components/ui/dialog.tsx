@@ -36,6 +36,11 @@ function DialogOverlay({
   )
 }
 
+// DialogContent 是全站弹窗的统一外壳。
+// 尺寸约定（详见 AGENTS.md 1.1）：
+//   - 宽度只用刻度值 sm:max-w-md|lg|xl|2xl|3xl|4xl|5xl，不要写任意像素值，且必须带 sm: 前缀；
+//   - 高度默认按内容撑开，长表单自行加 max-h-[calc(100dvh-2rem)] + overflow-y-auto；
+//   - 需要固定高度（详情、多标签、命令面板）请用 DetailDialog 的尺寸预设，不要手写 h-[80vh]。
 function DialogContent({
   className,
   children,

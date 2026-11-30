@@ -18,6 +18,11 @@
   - 空状态：`EmptyState`
   - 搜索框：`SearchInput`
   - 分页：`TablePagination`
+  - 详情/固定高度弹窗：`DetailDialog`（`detail` / `md` / `command` 预设）
+- **弹窗尺寸统一**（避免同一类弹窗大小不一、切换内容时跳动）：
+  - 宽度只用刻度值 `sm:max-w-md | lg | xl | 2xl | 3xl | 4xl | 5xl`，禁止任意像素值（如 `sm:max-w-[440px]`），且必须带 `sm:` 前缀，否则窄屏行为会和其他弹窗不一致。
+  - 高度：短表单用内容高度，长表单加 `max-h-[calc(100dvh-2rem)] overflow-y-auto`；详情、多标签等需要固定高度的弹窗一律用 `DetailDialog` 的尺寸预设，不要手写 `h-[80vh]`。
+  - 高度单位统一 `dvh`，禁止 `vh`（移动端地址栏会导致溢出）。
 - **基础组件目录**：`web/src/components/ui/`（`Button`、`Card`、`Dialog`、`Input`、`Label`、`Select`、`Switch`、`Table`、`Badge`、`Tabs`、`Textarea` 等）。
 - **图标**：统一使用 `lucide-react`。
 
