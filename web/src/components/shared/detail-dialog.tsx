@@ -2,17 +2,20 @@ import type { ReactNode } from "react"
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
-type DetailDialogSize = "detail" | "md"
+type DetailDialogSize = "detail" | "md" | "command"
 
 const sizeClassMap: Record<DetailDialogSize, string> = {
   detail: "h-[min(46rem,calc(100dvh-2rem))] sm:max-w-4xl",
   md: "h-[min(42rem,calc(100dvh-2rem))] sm:max-w-2xl",
+  // 命令面板：固定高度，避免输入时列表条数变化导致弹窗跳动
+  command: "h-[min(26rem,calc(100dvh-2rem))] sm:max-w-lg",
 }
 
 interface DetailDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   size?: DetailDialogSize
+  showCloseButton?: boolean
   className?: string
   children: ReactNode
 }
@@ -21,12 +24,14 @@ export function DetailDialog({
   open,
   onOpenChange,
   size = "detail",
+  showCloseButton = true,
   className,
   children,
 }: DetailDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        showCloseButton={showCloseButton}
         className={cn(
           "flex flex-col overflow-hidden p-0",
           sizeClassMap[size],

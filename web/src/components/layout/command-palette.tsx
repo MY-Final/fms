@@ -22,7 +22,8 @@ import {
 import { useNavigate } from "react-router-dom"
 
 import { globalSearch } from "@/api/search"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { DetailDialog } from "@/components/shared/detail-dialog"
+import { DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { useAuth } from "@/lib/auth"
 import { navGroups, permissionCodes } from "@/lib/constants"
@@ -238,10 +239,9 @@ export function CommandPalette({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg" showCloseButton={false}>
-        <DialogTitle className="sr-only">全局命令面板</DialogTitle>
-        <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">
+    <DetailDialog open={open} onOpenChange={onOpenChange} size="command" showCloseButton={false}>
+      <DialogTitle className="sr-only">全局命令面板</DialogTitle>
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3.5 py-2.5">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <Input
             autoFocus
@@ -269,12 +269,12 @@ export function CommandPalette({
           </kbd>
         </div>
 
-        <div className="scrollbar-thin max-h-[340px] overflow-y-auto p-1.5">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-1.5">
           {query.trim().length > 0 && searchQuery.isFetching && (
             <div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">搜索中…</div>
           )}
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-[12px] text-muted-foreground">
+            <div className="flex h-full items-center justify-center px-2.5 text-center text-[12px] text-muted-foreground">
               {searchQuery.isFetching ? "搜索中…" : "没有找到相关记录"}
             </div>
           ) : (
@@ -319,11 +319,10 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border bg-muted/30 px-3.5 py-2 text-[11px] text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-between border-t border-border bg-muted/30 px-3.5 py-2 text-[11px] text-muted-foreground">
           <span>↑↓ 选择 · Enter 确认</span>
           <span>Ctrl/⌘ + K</span>
         </div>
-      </DialogContent>
-    </Dialog>
+    </DetailDialog>
   )
 }
