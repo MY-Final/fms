@@ -135,7 +135,7 @@ export function DateRangePicker({
             size="sm"
             className={cn(
               "h-8 justify-start gap-2 rounded-full border-border bg-card px-3 text-[12px] font-normal shadow-xs hover:bg-accent/50",
-              clearable && value.preset !== "all" && "pr-7",
+              clearable && value.preset !== "all" && "pr-8 has-[>svg]:pr-8",
             )}
           >
             <CalendarIcon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -207,7 +207,7 @@ export function DateRangePicker({
         <button
           type="button"
           aria-label="重置为全部"
-          className="absolute top-1/2 right-2 z-10 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          className="absolute top-1/2 right-2.5 z-10 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={() => onChange({ preset: "all", from: "", to: "" })}
         >
           <X className="size-3.5" />

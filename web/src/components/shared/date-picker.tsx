@@ -64,7 +64,7 @@ export function DatePicker({
             title={title}
             className={cn(
               "h-9 w-full justify-start gap-2 border-input px-3 text-left text-sm font-normal shadow-xs",
-              clearable && value && "pr-8",
+              clearable && value && "pr-8 has-[>svg]:pr-8",
               !selected && "text-muted-foreground/70",
             )}
           >
@@ -104,7 +104,7 @@ export function DatePicker({
         <button
           type="button"
           aria-label="清除日期"
-          className="absolute top-1/2 right-2 z-10 -translate-y-1/2 rounded-sm text-muted-foreground transition-opacity hover:text-foreground"
+          className="absolute top-1/2 right-2.5 z-10 -translate-y-1/2 rounded-sm text-muted-foreground transition-opacity hover:text-foreground"
           onClick={() => onChange?.("")}
         >
           <X className="size-3.5" />
@@ -150,7 +150,7 @@ export function DateTimePicker({
             title={title}
             className={cn(
               "h-9 w-full justify-start gap-2 border-input px-3 text-left text-sm font-normal shadow-xs",
-              clearable && value && "pr-8",
+              clearable && value && "pr-8 has-[>svg]:pr-8",
               !selected && "text-muted-foreground/70",
             )}
           >
@@ -232,7 +232,7 @@ export function DateTimePicker({
         <button
           type="button"
           aria-label="清除日期时间"
-          className="absolute top-1/2 right-2 z-10 -translate-y-1/2 rounded-sm text-muted-foreground transition-opacity hover:text-foreground"
+          className="absolute top-1/2 right-2.5 z-10 -translate-y-1/2 rounded-sm text-muted-foreground transition-opacity hover:text-foreground"
           onClick={() => onChange?.("")}
         >
           <X className="size-3.5" />
