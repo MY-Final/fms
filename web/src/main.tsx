@@ -9,3 +9,12 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 )
+
+// PWA：仅在构建产物中注册 Service Worker（开发环境会被热更新干扰）。
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {
+      // 注册失败不影响正常使用
+    })
+  })
+}
