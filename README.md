@@ -154,6 +154,15 @@ pnpm preview    # 构建产物预览
 - 后端接口 `GET /api/v1/search?keyword=&limit=`，各模块在 `internal/<module>/search.go` 实现 `Search`，由 `internal/globalsearch` 聚合。
 - 前端点击结果跳转到对应模块并带上 `?q=关键词`，目标页面会自动回填搜索框。
 
+## 备份与恢复
+
+- 导出：`POST /api/v1/system/backup/export`（权限 `system:backup:export`），输出当前空间全部业务表的 JSON，含软删除记录，不含附件二进制、密码、Token、密钥与日志。
+- 恢复：`POST /api/v1/system/backup/import`（权限 `system:backup:import`，仅 OWNER 默认持有），上传该 JSON 即可回灌。
+  - 只允许导入到**没有任何业务数据的空间**，避免覆盖现有数据。
+  - 恢复会保留原始 ID，且 `tenant_id` / `create_by` / `update_by` 重写为当前空间与导入人；跨表引用（分类、位置、成员等）仍然有效。
+  - 因为 ID 全局唯一，同一份备份**只能恢复一次**，也不能用来复制空间——这是为灾难恢复设计的。
+  - 身份类数据（`sys_user`、`sys_role`、成员关系）与字典不在恢复范围内：成员通过邀请重建，字典已由新空间自动初始化。
+
 ## 前端联调检查
 
 1. 启动 MySQL / Redis / MinIO，执行 `make migrate && make run`。

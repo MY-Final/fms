@@ -1,9 +1,12 @@
-import { useState } from "react"
-import { Database, Download, FileJson, FileSpreadsheet } from "lucide-react"
+import { useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Database, Download, FileJson, FileSpreadsheet, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 
+import { api } from "@/api/http"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useConfirm } from "@/components/shared/confirm-dialog"
 import { useAuth } from "@/lib/auth"
 import { permissionCodes } from "@/lib/constants"
 import { downloadFile } from "@/lib/download"
@@ -49,9 +52,39 @@ const exportModules = [
 export function DataManagementCard() {
   const { hasPermission } = useAuth()
   const canBackup = hasPermission(permissionCodes.backupExport)
+  const canImport = hasPermission("system:backup:import")
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const confirm = useConfirm()
+  const queryClient = useQueryClient()
 
   const visibleModules = exportModules.filter((m) => hasPermission(m.perm))
+
+  const handleImportFile = async (file: File) => {
+    const ok = await confirm({
+      title: "恢复全量备份？",
+      description:
+        "恢复只支持导入到没有任何业务数据的空间，会保留原始 ID，因此同一份备份只能恢复一次。备份不含成员、角色与字典。",
+      confirmText: "开始恢复",
+    })
+    if (!ok) return
+    const form = new FormData()
+    form.append("file", file)
+    setImporting(true)
+    try {
+      const result = await api.post<{ total: number; tables: Record<string, number> }>(
+        "/system/backup/import",
+        form,
+      )
+      toast.success(`已恢复 ${result.total} 条记录，请刷新页面查看`)
+      void queryClient.invalidateQueries()
+    } catch {
+      // http 拦截器已提示
+    } finally {
+      setImporting(false)
+    }
+  }
 
   const handleBackup = async () => {
     setDownloadingKey("backup")
@@ -100,7 +133,7 @@ export function DataManagementCard() {
             <div className="rounded-lg border border-border bg-muted/25 p-3 text-[12px] leading-relaxed text-muted-foreground">
               导出当前空间下的全部业务数据（包含资产、订阅、记事、日程、购物、账单、经营、健康、自定义提醒、字典及成员角色信息，含已软删除记录）。
               <br />
-              注意：备份文件<strong>不包含附件二进制文件</strong>，且已自动排除密码、Token、密钥与操作/登录日志；恢复需人工处理。
+              注意：备份文件<strong>不包含附件二进制文件</strong>，且已自动排除密码、Token、密钥与操作/登录日志；需要回灌时用下方「从备份恢复」。
             </div>
             <div>
               <Button
@@ -110,6 +143,45 @@ export function DataManagementCard() {
               >
                 <FileJson className="size-4" />
                 {downloadingKey === "backup" ? "正在打包导出…" : "导出全量备份（JSON）"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {canImport && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <RotateCcw className="size-4 text-primary" /> 从备份恢复
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <div className="rounded-lg border border-amber-300/60 bg-amber-50/60 p-3 text-[12px] leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/25 dark:text-amber-200">
+              仅支持恢复到<strong>空空间</strong>：当前空间已有业务数据时会被拒绝。
+              恢复会保留原始 ID，所以同一份备份只能恢复一次，也无法用来复制空间。
+              成员、角色、字典与附件文件不在恢复范围内。
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ""
+                if (file) void handleImportFile(file)
+              }}
+            />
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={importing}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <RotateCcw className="size-4" />
+                {importing ? "正在恢复…" : "选择备份文件（JSON）"}
               </Button>
             </div>
           </CardContent>

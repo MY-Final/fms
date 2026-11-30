@@ -2,6 +2,8 @@ package system
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -92,6 +94,8 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	if h.backup != nil {
 		backupPerm := cauth.RequirePermission(h.db, "system:backup:export")
 		v1.POST("/system/backup/export", backupPerm, h.ExportBackup)
+		importPerm := cauth.RequirePermission(h.db, "system:backup:import")
+		v1.POST("/system/backup/import", importPerm, h.ImportBackup)
 	}
 
 	logs := v1.Group("/system/logs")
@@ -493,6 +497,41 @@ func (h *Handler) PurgeRecycle(c *gin.Context) {
 		return
 	}
 	api.OK(c, map[string]int64{"deletedCount": count})
+}
+
+// ImportBackup 从上传的 JSON 备份恢复当前空间的业务数据。
+func (h *Handler) ImportBackup(c *gin.Context) {
+	file, err := c.FormFile("file")
+	if err != nil {
+		web.FailParam(c, "请选择备份文件")
+		return
+	}
+	if file.Size <= 0 {
+		web.FailParam(c, "备份文件为空")
+		return
+	}
+	if file.Size > 64<<20 {
+		web.FailParam(c, "备份文件不能超过 64MB")
+		return
+	}
+	f, err := file.Open()
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	defer f.Close()
+
+	var env BackupEnvelope
+	if err := json.NewDecoder(io.LimitReader(f, 64<<20)).Decode(&env); err != nil {
+		web.FailParam(c, "备份文件不是合法的 JSON")
+		return
+	}
+	result, err := h.backup.ImportTenantBackup(c.Request.Context(), cauth.SessionFrom(c), env)
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
 }
 
 func (h *Handler) ExportBackup(c *gin.Context) {
