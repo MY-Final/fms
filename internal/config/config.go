@@ -21,6 +21,9 @@ type Config struct {
 	CORSOrigin    string
 	TokenTTL      time.Duration
 	EncryptionKey string
+	// 数据保留期（天），0 表示不自动清理
+	LogRetentionDays     int
+	RecycleRetentionDays int
 }
 
 type MySQLConfig struct {
@@ -93,6 +96,8 @@ func Load() (*Config, error) {
 		CORSOrigin:    env("FMS_CORS_ORIGIN", "http://localhost:5173"),
 		TokenTTL:      durationEnv("FMS_TOKEN_TTL", 30*24*time.Hour),
 		EncryptionKey: env("FMS_ENCRYPTION_KEY", env("FMS_SECRET_KEY", "fms-default-aes-key-"+env("MYSQL_PASSWORD", "root"))),
+		LogRetentionDays:     intEnv("LOG_RETENTION_DAYS", 0),
+		RecycleRetentionDays: intEnv("RECYCLE_RETENTION_DAYS", 0),
 		MySQL: MySQLConfig{
 			Host:     env("MYSQL_HOST", "127.0.0.1"),
 			Port:     env("MYSQL_PORT", "3306"),

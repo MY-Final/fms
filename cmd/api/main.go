@@ -93,6 +93,7 @@ func main() {
 	reminderSvc := system.NewReminderService(gdb, rdb, inboxSvc, notificationSvc)
 	recycleSvc := system.NewRecycleService(gdb)
 	backupSvc := system.NewBackupService(gdb)
+	cleanupSvc := system.NewCleanupService(gdb)
 	auditSvc := system.NewAuditService(gdb)
 	syncConfigSvc := system.NewSyncConfigService(gdb, cfg.EncryptionKey)
 
@@ -240,6 +241,19 @@ func main() {
 			relaySyncSvc.SyncAllForTenants(ctx, tenantIDs)
 		}
 	})
+	// 每天 03:30（Asia/Shanghai）按保留期清理操作/登录日志与回收站；保留期为 0 时不注册。
+	if cfg.LogRetentionDays > 0 || cfg.RecycleRetentionDays > 0 {
+		_, _ = scheduler.AddFunc("30 3 * * *", func() {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					slog.Error("保留期清理执行失败", "panic", recovered)
+				}
+			}()
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			defer cancel()
+			cleanupSvc.RunRetention(ctx, cfg.LogRetentionDays, cfg.RecycleRetentionDays)
+		})
+	}
 	scheduler.Start()
 
 	server := &http.Server{

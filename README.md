@@ -46,6 +46,8 @@ VITE_API_BASE=/api/v1
 | `FMS_STORAGE_MINIO_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET` | 空 | MinIO；凭证为空时附件接口返回 2908，但服务照常启动 |
 | `SNOWFLAKE_WORKER_ID/DATACENTER_ID` | `1/1` | 多实例部署必须每个实例不同 |
 | `MIGRATIONS_DIR` | `migrations` | 迁移脚本目录 |
+| `LOG_RETENTION_DAYS` | `0` | 操作/登录日志保留天数，`0` 表示不自动清理；每天 03:30 执行 |
+| `RECYCLE_RETENTION_DAYS` | `0` | 回收站保留天数，`0` 表示不自动清理；每天 03:30 彻底删除超期记录 |
 
 ## 数据库迁移
 
