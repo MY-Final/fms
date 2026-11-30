@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { FileClock, LogIn, SearchX } from "lucide-react"
+import { FileClock, Download, LogIn, SearchX } from "lucide-react"
+import { toast } from "sonner"
 
 import { fetchLoginLogs, fetchOperationLogs } from "@/api/log"
 import { Badge } from "@/components/ui/badge"
@@ -37,6 +38,7 @@ import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/c
 import { TablePagination } from "@/components/shared/table-pagination"
 import { useAuth } from "@/lib/auth"
 import { logModuleLabels, permissionCodes } from "@/lib/constants"
+import { downloadFile } from "@/lib/download"
 import { formatDateTime } from "@/lib/format"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import type { LoginLogVO, OperationLogVO } from "@/types/log"
@@ -64,6 +66,42 @@ export function LogsPage() {
 
   const canOperations = hasPermission(permissionCodes.logOperation)
   const canLogins = hasPermission(permissionCodes.logLogin)
+
+  const [exportingKey, setExportingKey] = useState<string | null>(null)
+
+  // 导出当前标签页 + 当前筛选条件，与列表页使用同一套参数
+  const handleExport = async (format: "xlsx" | "csv") => {
+    const isOps = tab === "operations" && canOperations
+    const url = isOps ? "/system/logs/operations/export" : "/system/logs/logins/export"
+    const params = isOps
+      ? {
+          format,
+          keyword: debouncedOpKeyword || undefined,
+          module: opModule || undefined,
+          success: opSuccess === "" ? undefined : Number(opSuccess),
+          fromDate: opRange.from || undefined,
+          toDate: opRange.to || undefined,
+        }
+      : {
+          format,
+          keyword: debouncedLoginKeyword || undefined,
+          success: loginSuccess === "" ? undefined : Number(loginSuccess),
+          fromDate: loginRange.from || undefined,
+          toDate: loginRange.to || undefined,
+        }
+    setExportingKey(format)
+    try {
+      await downloadFile(url, {
+        params,
+        fallbackFilename: `${isOps ? "operation-logs" : "login-logs"}.${format}`,
+      })
+      toast.success(`日志已导出（${format.toUpperCase()}）`)
+    } catch {
+      // downloadFile 已提示
+    } finally {
+      setExportingKey(null)
+    }
+  }
 
   const operationsQuery = useQuery({
     queryKey: ["logs", "operations", opPage, opSize, debouncedOpKeyword, opModule, opSuccess, opRange.from, opRange.to],
@@ -103,6 +141,28 @@ export function LogsPage() {
     <div className="grid gap-5">
       <PageHeader
         title="操作日志"
+        actions={
+          (canOperations || canLogins) && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={exportingKey === "xlsx"}
+                onClick={() => void handleExport("xlsx")}
+              >
+                <Download /> {exportingKey === "xlsx" ? "导出中…" : "导出 XLSX"}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={exportingKey === "csv"}
+                onClick={() => void handleExport("csv")}
+              >
+                <Download /> {exportingKey === "csv" ? "导出中…" : "导出 CSV"}
+              </Button>
+            </>
+          )
+        }
       />
 
       <Card className="gap-0 py-0">

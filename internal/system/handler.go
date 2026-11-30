@@ -96,7 +96,9 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 
 	logs := v1.Group("/system/logs")
 	logs.GET("/operations", opPerm, h.Operations)
+	logs.GET("/operations/export", opPerm, h.ExportOperations)
 	logs.GET("/logins", loginPerm, h.Logins)
+	logs.GET("/logins/export", loginPerm, h.ExportLogins)
 
 	if h.syncCfg != nil {
 		syncPerm := cauth.RequirePermission(h.db, "system:sync:config")
@@ -501,6 +503,63 @@ func (h *Handler) ExportBackup(c *gin.Context) {
 	}
 	export.SetAttachmentHeaders(c, "application/json; charset=utf-8", filename)
 	if err := h.backup.WriteJSON(c.Writer, env); err != nil {
+		api.Fail(c, err)
+	}
+}
+
+// ExportOperations 导出操作日志（CSV/XLSX），筛选条件与列表页一致。
+func (h *Handler) ExportOperations(c *gin.Context) {
+	query := OperationLogQueryDTO{Keyword: c.Query("keyword"), Module: c.Query("module")}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
+		func() string { return web.MaxLen(query.Module, 32, "模块最多 32 个字符") },
+	) {
+		return
+	}
+	var valid bool
+	if query.Success, valid = parseSuccess(c, "success"); !valid {
+		return
+	}
+	if query.FromDate, valid = parseDateQuery(c, "fromDate"); !valid {
+		return
+	}
+	if query.ToDate, valid = parseDateQuery(c, "toDate"); !valid {
+		return
+	}
+	headers, rows, err := h.audit.ExportOperations(c.Request.Context(), query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	if err := export.WriteResponse(c, c.Query("format"), "operation-logs", "操作日志", headers, rows); err != nil {
+		api.Fail(c, err)
+	}
+}
+
+// ExportLogins 导出登录日志（CSV/XLSX），筛选条件与列表页一致。
+func (h *Handler) ExportLogins(c *gin.Context) {
+	query := LoginLogQueryDTO{Keyword: c.Query("keyword")}
+	if !web.Validate(web.Failer(c),
+		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
+	) {
+		return
+	}
+	var valid bool
+	if query.Success, valid = parseSuccess(c, "success"); !valid {
+		return
+	}
+	if query.FromDate, valid = parseDateQuery(c, "fromDate"); !valid {
+		return
+	}
+	if query.ToDate, valid = parseDateQuery(c, "toDate"); !valid {
+		return
+	}
+	headers, rows, err := h.audit.ExportLogins(c.Request.Context(), query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	if err := export.WriteResponse(c, c.Query("format"), "login-logs", "登录日志", headers, rows); err != nil {
 		api.Fail(c, err)
 	}
 }

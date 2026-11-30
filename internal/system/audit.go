@@ -65,27 +65,7 @@ func NewAuditService(db *gorm.DB) *AuditService { return &AuditService{db: db} }
 
 func (s *AuditService) Operations(ctx context.Context, page api.PageQuery, query OperationLogQueryDTO,
 	session *cauth.Session) (api.PageResult[OperationLogVO], error) {
-	q := s.db.WithContext(ctx).Model(&model.SysOperationLog{})
-	if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
-		like := "%" + keyword + "%"
-		q = q.Where("(username LIKE ? OR module LIKE ? OR action LIKE ? OR path LIKE ?)", like, like, like, like)
-	}
-	if module := strings.TrimSpace(query.Module); module != "" {
-		q = q.Where("module = ?", module)
-	}
-	if query.Success != nil {
-		q = q.Where("success = ?", *query.Success)
-	}
-	if session != nil && session.TenantID != nil &&
-		s.selfOnly(ctx, *session.TenantID, session.UserID, session.PlatformAdmin) {
-		q = q.Where("user_id = ?", session.UserID)
-	}
-	if query.FromDate != nil {
-		q = q.Where("oper_time >= ?", query.FromDate.Time)
-	}
-	if query.ToDate != nil {
-		q = q.Where("oper_time < ?", query.ToDate.Time.AddDate(0, 0, 1))
-	}
+	q := s.operationsQuery(ctx, query, session)
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		return api.PageResult[OperationLogVO]{}, err
@@ -110,6 +90,64 @@ func (s *AuditService) Operations(ctx context.Context, page api.PageQuery, query
 
 func (s *AuditService) Logins(ctx context.Context, page api.PageQuery, query LoginLogQueryDTO,
 	session *cauth.Session) (api.PageResult[LoginLogVO], error) {
+	q, err := s.loginsQuery(ctx, query, session)
+	if err != nil {
+		return api.PageResult[LoginLogVO]{}, err
+	}
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return api.PageResult[LoginLogVO]{}, err
+	}
+	var rows []model.SysLoginLog
+	if err := q.Order("login_time DESC").Order("id DESC").
+		Offset(int(page.Offset())).Limit(int(page.Size)).Find(&rows).Error; err != nil {
+		return api.PageResult[LoginLogVO]{}, err
+	}
+	out := make([]LoginLogVO, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, LoginLogVO{
+			ID: api.ID(row.ID), UserID: idPtr(row.UserID), Username: row.Username,
+			LoginType: row.LoginType, Success: row.Success, Message: row.Message, IP: row.IP,
+			IPLocation: row.IPLocation, UserAgent: row.UserAgent, LoginTime: api.Time{Time: row.LoginTime},
+		})
+	}
+	return api.NewPageResult(out, total, page.Current, page.Size), nil
+}
+
+func (s *AuditService) selfOnly(ctx context.Context, tenantID, userID int64, platformAdmin bool) bool {
+	return scope.SelfOnly(ctx, s.db, tenantID, userID, platformAdmin)
+}
+
+// operationsQuery 组装操作日志的筛选条件，列表与导出共用同一套规则。
+func (s *AuditService) operationsQuery(ctx context.Context, query OperationLogQueryDTO,
+	session *cauth.Session) *gorm.DB {
+	q := s.db.WithContext(ctx).Model(&model.SysOperationLog{})
+	if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
+		like := "%" + keyword + "%"
+		q = q.Where("(username LIKE ? OR module LIKE ? OR action LIKE ? OR path LIKE ?)", like, like, like, like)
+	}
+	if module := strings.TrimSpace(query.Module); module != "" {
+		q = q.Where("module = ?", module)
+	}
+	if query.Success != nil {
+		q = q.Where("success = ?", *query.Success)
+	}
+	if session != nil && session.TenantID != nil &&
+		s.selfOnly(ctx, *session.TenantID, session.UserID, session.PlatformAdmin) {
+		q = q.Where("user_id = ?", session.UserID)
+	}
+	if query.FromDate != nil {
+		q = q.Where("oper_time >= ?", query.FromDate.Time)
+	}
+	if query.ToDate != nil {
+		q = q.Where("oper_time < ?", query.ToDate.Time.AddDate(0, 0, 1))
+	}
+	return q
+}
+
+// loginsQuery 组装登录日志的筛选条件，列表与导出共用同一套规则。
+func (s *AuditService) loginsQuery(ctx context.Context, query LoginLogQueryDTO,
+	session *cauth.Session) (*gorm.DB, error) {
 	tenantID := int64(0)
 	if session != nil && session.TenantID != nil {
 		tenantID = *session.TenantID
@@ -118,7 +156,7 @@ func (s *AuditService) Logins(ctx context.Context, page api.PageQuery, query Log
 	if tenantID > 0 {
 		if err := s.db.WithContext(tenant.WithIgnore(ctx)).Model(&model.SysUserTenant{}).
 			Where("tenant_id = ?", tenantID).Pluck("user_id", &memberIDs).Error; err != nil {
-			return api.PageResult[LoginLogVO]{}, err
+			return nil, err
 		}
 	}
 	q := s.db.WithContext(tenant.WithIgnore(ctx)).Model(&model.SysLoginLog{})
@@ -145,28 +183,7 @@ func (s *AuditService) Logins(ctx context.Context, page api.PageQuery, query Log
 	if query.ToDate != nil {
 		q = q.Where("login_time < ?", query.ToDate.Time.AddDate(0, 0, 1))
 	}
-	var total int64
-	if err := q.Count(&total).Error; err != nil {
-		return api.PageResult[LoginLogVO]{}, err
-	}
-	var rows []model.SysLoginLog
-	if err := q.Order("login_time DESC").Order("id DESC").
-		Offset(int(page.Offset())).Limit(int(page.Size)).Find(&rows).Error; err != nil {
-		return api.PageResult[LoginLogVO]{}, err
-	}
-	out := make([]LoginLogVO, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, LoginLogVO{
-			ID: api.ID(row.ID), UserID: idPtr(row.UserID), Username: row.Username,
-			LoginType: row.LoginType, Success: row.Success, Message: row.Message, IP: row.IP,
-			IPLocation: row.IPLocation, UserAgent: row.UserAgent, LoginTime: api.Time{Time: row.LoginTime},
-		})
-	}
-	return api.NewPageResult(out, total, page.Current, page.Size), nil
-}
-
-func (s *AuditService) selfOnly(ctx context.Context, tenantID, userID int64, platformAdmin bool) bool {
-	return scope.SelfOnly(ctx, s.db, tenantID, userID, platformAdmin)
+	return q, nil
 }
 
 func idPtr(value *int64) *api.ID {
