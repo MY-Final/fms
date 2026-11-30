@@ -446,7 +446,7 @@ export function CalendarPage() {
           </div>
         </Card>
 
-        <Card className="gap-0 py-0">
+        <Card className="gap-0 self-start py-0">
           <CardHeader className="border-b border-border p-4">
             <CardTitle className="flex items-center justify-between gap-2">
               <span>{selectedDate.slice(5).replace("-", " 月 ")} 日</span>
