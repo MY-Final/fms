@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
+  ArrowLeftRight,
   ArrowRight,
   Box,
+  CalendarCheck,
+  CalendarDays,
   CalendarPlus,
   CreditCard,
   Moon,
   NotebookPen,
   Plus,
   Search,
+  Server,
   ShoppingCart,
   Stethoscope,
   Sun,
+  TrendingUp,
   Wallet,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
@@ -179,6 +184,12 @@ export function CommandPalette({
     subscription: CreditCard,
     bill: Wallet,
     medical: Stethoscope,
+    relay: ArrowLeftRight,
+    revenue: TrendingUp,
+    checkin: CalendarCheck,
+    cost: Server,
+    shopping: ShoppingCart,
+    calendar: CalendarDays,
   }
 
   const filtered = useMemo(() => {
@@ -250,7 +261,7 @@ export function CommandPalette({
                 runItem(filtered[activeIndex])
               }
             }}
-            placeholder="搜索资产、笔记、订阅、账单、就诊或跳转页面…"
+            placeholder="搜索资产、订阅、账单、充值、收入、购物、日程或跳转页面…"
             className="h-8 border-0 bg-transparent px-0 text-[13px] shadow-none focus-visible:ring-0"
           />
           <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline-block">
@@ -292,7 +303,9 @@ export function CommandPalette({
                     <Icon className="size-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
                     {item.hint && (
-                      <span className="text-[11px] text-muted-foreground">{item.hint}</span>
+                      <span className="max-w-[45%] shrink-0 truncate text-[11px] text-muted-foreground">
+                        {item.hint}
+                      </span>
                     )}
                     {item.group === "快捷新建" ? (
                       <Plus className="size-3.5 text-muted-foreground/70" />

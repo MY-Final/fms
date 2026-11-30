@@ -64,7 +64,7 @@ export function TasksPage() {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
   const [status, setStatus] = useState("")
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => createPresetDateRange("month"))
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -82,6 +82,11 @@ export function TasksPage() {
       setSearchParams({}, { replace: true })
     }
   }, [searchParams, setSearchParams, canAdd])
+
+  useEffect(() => {
+    const q = searchParams.get("q")
+    if (q !== null) setKeyword(q)
+  }, [searchParams])
 
   const tasksQuery = useQuery({
     queryKey: ["tasks", dateRange.from, dateRange.to],

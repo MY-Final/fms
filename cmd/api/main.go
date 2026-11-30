@@ -170,6 +170,12 @@ func main() {
 			},
 		},
 		{Module: "medical", Label: "就诊", Perm: "medical:visit:query", Search: medicalVisitSvc.Search},
+		{Module: "relay", Label: "中转充值", Perm: "relay:recharge:query", Search: relaySvc.Search},
+		{Module: "revenue", Label: "站点收入", Perm: "relay:revenue:query", Search: revenueSvc.Search},
+		{Module: "checkin", Label: "签到奖励", Perm: "relay:checkin:query", Search: checkinSvc.Search},
+		{Module: "cost", Label: "运营成本", Perm: "relay:cost:query", Search: costSvc.Search},
+		{Module: "shopping", Label: "购物清单", Perm: "shopping:item:query", Search: shoppingSvc.Search},
+		{Module: "calendar", Label: "日程任务", Perm: "calendar:item:query", Search: calendarSvc.Search},
 	})
 	globalSearchHandler := globalsearch.NewHandler(globalSearchSvc)
 

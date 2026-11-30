@@ -85,7 +85,7 @@ export function CheckinPage() {
   const confirm = useConfirm()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [siteName, setSiteName] = useState("")
   const [dateRange, setDateRange] = useState<DateRangeValue>(dateRangeFromUrl)
@@ -125,6 +125,11 @@ export function CheckinPage() {
       setSearchParams({}, { replace: true })
     }
   }, [searchParams, setSearchParams, canAdd])
+
+  useEffect(() => {
+    const q = searchParams.get("q")
+    if (q !== null) setKeyword(q)
+  }, [searchParams])
 
   const statsQuery = useQuery({ queryKey: ["relay-checkin-stats"], queryFn: fetchSiteCheckinStats })
   const sitesQuery = useQuery({ queryKey: ["relay-checkin-sites"], queryFn: fetchSiteCheckinSites })

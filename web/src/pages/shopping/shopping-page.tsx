@@ -59,7 +59,7 @@ export function ShoppingPage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState("TODO")
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [categoryId, setCategoryId] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -84,6 +84,11 @@ export function ShoppingPage() {
       setSearchParams({}, { replace: true })
     }
   }, [searchParams, setSearchParams, canAdd])
+
+  useEffect(() => {
+    const q = searchParams.get("q")
+    if (q !== null) setKeyword(q)
+  }, [searchParams])
 
   const categoriesQuery = useQuery({ queryKey: ["asset-categories"], queryFn: fetchCategoryTree })
   const listQuery = useQuery({

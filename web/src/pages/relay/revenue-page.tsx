@@ -78,7 +78,7 @@ export function RevenuePage() {
   const confirm = useConfirm()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [status, setStatus] = useState("")
   const [source, setSource] = useState("")
@@ -116,6 +116,11 @@ export function RevenuePage() {
       setSearchParams({}, { replace: true })
     }
   }, [searchParams, setSearchParams, canAdd])
+
+  useEffect(() => {
+    const q = searchParams.get("q")
+    if (q !== null) setKeyword(q)
+  }, [searchParams])
 
   const statsQuery = useQuery({ queryKey: ["relay-revenue-stats"], queryFn: fetchSiteRevenueStats })
   const sitesQuery = useQuery({ queryKey: ["relay-revenue-sites"], queryFn: fetchSiteRevenueSites })

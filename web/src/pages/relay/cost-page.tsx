@@ -148,7 +148,7 @@ export function CostPage() {
   const confirm = useConfirm()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [keyword, setKeyword] = useState("")
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [costType, setCostType] = useState("")
   const [status, setStatus] = useState("")
@@ -171,6 +171,11 @@ export function CostPage() {
       setSearchParams({}, { replace: true })
     }
   }, [searchParams, setSearchParams, canAdd])
+
+  useEffect(() => {
+    const q = searchParams.get("q")
+    if (q !== null) setKeyword(q)
+  }, [searchParams])
 
   const statsQuery = useQuery({ queryKey: ["relay-cost-stats"], queryFn: fetchSiteCostStats })
   const analyticsQuery = useQuery({
