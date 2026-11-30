@@ -458,7 +458,7 @@ export function MedicalVisitsPage() {
 
       {/* 新增/编辑就诊记录 */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{editing ? "编辑就诊记录" : "记一次就诊"}</DialogTitle>
           </DialogHeader>
@@ -653,7 +653,7 @@ export function MedicalVisitsPage() {
 
       {/* 就诊详情与消费明细一体化弹窗 */}
       <Dialog open={Boolean(detailVisit)} onOpenChange={(o) => !o && setDetailVisit(null)}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
               <div className="space-y-1">

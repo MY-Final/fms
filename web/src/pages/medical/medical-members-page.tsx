@@ -211,7 +211,7 @@ export function MedicalMembersPage() {
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editing ? "编辑健康档案" : "新增健康档案"}</DialogTitle>
           </DialogHeader>

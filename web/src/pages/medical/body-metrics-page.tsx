@@ -379,7 +379,7 @@ export function BodyMetricsPage() {
 
       {/* 体重打卡弹窗 */}
       <Dialog open={logOpen} onOpenChange={setLogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>记一次体重</DialogTitle>
           </DialogHeader>
@@ -467,7 +467,7 @@ export function BodyMetricsPage() {
 
       {/* 减重目标弹窗 */}
       <Dialog open={goalOpen} onOpenChange={setGoalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>设置身高与减重目标</DialogTitle>
           </DialogHeader>
