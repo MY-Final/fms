@@ -31,6 +31,7 @@ func (h *RevenueHandler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.GET("/stats", query, h.Stats)
 	group.GET("/sites", query, h.Sites)
 	group.GET("/customers", query, h.Customers)
+	group.GET("/profit", query, h.Profit)
 	group.GET("/customers/profiles", query, h.ListCustomerProfiles)
 	group.POST("/customers/profiles", edit, h.CreateCustomerProfile)
 	group.PUT("/customers/profiles/:id", edit, h.UpdateCustomerProfile)
