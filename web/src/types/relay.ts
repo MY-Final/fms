@@ -411,3 +411,22 @@ export interface CustomerQuery {
   onlyWithPending?: boolean
   tag?: string
 }
+
+/** 利润口径：现金口径（按进出账）与消耗口径（按额度消耗） */
+export interface ProfitCaliberVO {
+  available: boolean
+  unavailableReason: string | null
+  revenue: number
+  recharge: number
+  opCost: number
+  consumedCost: number
+  profit: number
+  margin: number
+}
+
+export interface ProfitVO {
+  cash: ProfitCaliberVO
+  consumption: ProfitCaliberVO
+  inventory: { remainingCny: number }
+  coverage: { revenueCount: number; rechargeCount: number }
+}

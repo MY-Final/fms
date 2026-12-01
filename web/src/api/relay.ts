@@ -24,6 +24,7 @@ import type {
   CustomerProfilePayload,
   CustomerProfileVO,
   CustomerQuery,
+  ProfitVO,
 } from '@/types/relay'
 
 export const fetchRelayRechargePage = (query: RelayRechargeQuery) =>
@@ -148,3 +149,6 @@ export const updateCustomerProfile = (id: string, payload: CustomerProfilePayloa
 
 export const deleteCustomerProfile = (id: string) =>
   api.delete<void>(`/relay/revenues/customers/profiles/${id}`)
+
+export const fetchRelayProfit = (params?: { fromDate?: string; toDate?: string }) =>
+  api.get<ProfitVO>('/relay/revenues/profit', { params })

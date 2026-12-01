@@ -24,6 +24,7 @@ import { toast } from "sonner"
 import {
   fetchRelayInventory,
   fetchRelayRechargePage,
+  fetchRelayProfit,
   fetchRelayRechargeStats,
   fetchSiteCheckinPage,
   fetchSiteCheckinStats,
@@ -93,6 +94,11 @@ export function BusinessDashboardPage() {
   const canRevenue = hasPermission(permissionCodes.revenueQuery)
   const canCost = hasPermission(permissionCodes.costQuery)
   const canCheckin = hasPermission(permissionCodes.checkinQuery)
+
+  const profitQuery = useQuery({
+    queryKey: ["relay-profit"],
+    queryFn: () => fetchRelayProfit(),
+  })
 
   const rechargeStatsQ = useQuery({
     queryKey: ["relay-stats"],
@@ -612,6 +618,50 @@ export function BusinessDashboardPage() {
             <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
               独立统计，不计入现金支出
             </div>
+          </div>
+        </section>
+      )}
+
+      {profitQuery.data && (
+        <section className="grid gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/10 dark:bg-zinc-950">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[13px] font-semibold text-zinc-900 dark:text-foreground">利润口径</h3>
+            <span className="text-[11px] text-muted-foreground">全部区间 · 两种算法对比</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-zinc-200/80 p-3 dark:border-white/10">
+              <div className="text-[12px] font-medium">现金口径</div>
+              <div className="mt-0.5 text-[10px] text-muted-foreground">收入 − 充值现金 − 运营成本</div>
+              <div className="num mt-2 text-xl font-semibold">{formatMoney(profitQuery.data.cash.profit)}</div>
+              <div className="mt-1 text-[10px] text-muted-foreground">
+                收入 {formatMoney(profitQuery.data.cash.revenue)} · 充值 {formatMoney(profitQuery.data.cash.recharge)} · 成本{" "}
+                {formatMoney(profitQuery.data.cash.opCost)} · 利润率 {profitQuery.data.cash.margin}%
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200/80 p-3 dark:border-white/10">
+              <div className="text-[12px] font-medium">消耗口径</div>
+              <div className="mt-0.5 text-[10px] text-muted-foreground">收入 − 运营成本 − 已消耗额度成本</div>
+              {profitQuery.data.consumption.available ? (
+                <>
+                  <div className="num mt-2 text-xl font-semibold">
+                    {formatMoney(profitQuery.data.consumption.profit)}
+                  </div>
+                  <div className="mt-1 text-[10px] text-muted-foreground">
+                    已消耗 {formatMoney(profitQuery.data.consumption.consumedCost)} · 成本{" "}
+                    {formatMoney(profitQuery.data.consumption.opCost)} · 利润率{" "}
+                    {profitQuery.data.consumption.margin}%
+                  </div>
+                </>
+              ) : (
+                <div className="mt-2 text-[11px] text-amber-600 dark:text-amber-400">
+                  {profitQuery.data.consumption.unavailableReason}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="text-[10px] leading-relaxed text-muted-foreground">
+            库存结存 {formatMoney(profitQuery.data.inventory.remainingCny)}（只统计已支付充值）。消耗口径按「累计充值 − 当前库存」估算，
+            假设期初库存为 0；两个口径的差额就是还压在平台里的额度。
           </div>
         </section>
       )}
