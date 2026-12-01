@@ -23,6 +23,7 @@ import type {
   CustomerPageVO,
   CustomerProfilePayload,
   CustomerProfileVO,
+  CampaignListVO,
   CustomerQuery,
   ProfitVO,
 } from '@/types/relay'
@@ -152,3 +153,6 @@ export const deleteCustomerProfile = (id: string) =>
 
 export const fetchRelayProfit = (params?: { fromDate?: string; toDate?: string }) =>
   api.get<ProfitVO>('/relay/revenues/profit', { params })
+
+export const fetchRelayCampaigns = () =>
+  api.get<CampaignListVO>('/relay/revenues/campaigns')

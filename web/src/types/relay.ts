@@ -91,6 +91,7 @@ export interface SiteRevenueVO {
   paymentMethod: string | null
   tradeNo: string | null
   status: SiteRevenueStatus
+  campaign: string | null
   remark: string | null
   createTime: string | null
   updateTime: string | null
@@ -117,6 +118,7 @@ export interface SiteRevenuePayload {
   paymentMethod?: string
   tradeNo?: string
   status: SiteRevenueStatus
+  campaign?: string
   remark?: string
 }
 
@@ -128,6 +130,7 @@ export interface SiteRevenueQuery {
   source?: string
   siteName?: string
   customerName?: string
+  campaign?: string
   paymentMethod?: string
   fromDate?: string
   toDate?: string
@@ -429,4 +432,20 @@ export interface ProfitVO {
   consumption: ProfitCaliberVO
   inventory: { remainingCny: number }
   coverage: { revenueCount: number; rechargeCount: number }
+}
+
+export interface CampaignVO {
+  campaign: string
+  orders: number
+  amount: number
+  customers: number
+  avgAmount: number
+  firstAt: string | null
+  lastAt: string | null
+}
+
+export interface CampaignListVO {
+  items: CampaignVO[]
+  totalAmount: number
+  totalOrders: number
 }

@@ -71,6 +71,7 @@ export function RevenueFormDialog({
   const [tradeNo, setTradeNo] = useState("")
   const [status, setStatus] = useState<SiteRevenueStatus>("PAID")
   const [remark, setRemark] = useState("")
+  const [campaign, setCampaign] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const editing = Boolean(revenue)
 
@@ -88,6 +89,7 @@ export function RevenueFormDialog({
       setTradeNo(revenue.tradeNo ?? "")
       setStatus(revenue.status)
       setRemark(revenue.remark ?? "")
+    setCampaign(revenue.campaign ?? "")
       return
     }
     setSiteName("kunrouter")
@@ -101,6 +103,7 @@ export function RevenueFormDialog({
     setTradeNo("")
     setStatus("PAID")
     setRemark("")
+    setCampaign("")
   }, [open, revenue])
 
   const siteOptions = Array.from(new Set(["kunrouter", ...(sitesQuery.data ?? [])]))
@@ -138,6 +141,7 @@ export function RevenueFormDialog({
       tradeNo: tradeNo.trim() || undefined,
       status,
       remark: remark.trim() || undefined,
+    campaign: campaign.trim() || undefined,
     }
 
     setSubmitting(true)
@@ -263,6 +267,14 @@ export function RevenueFormDialog({
               value={tradeNo}
               onChange={(event) => setTradeNo(event.target.value)}
               placeholder="NewAPI TopUp trade_no"
+            />
+          </Field>
+          <Field label="活动批次" hint="用于活动效果统计，例如 双十二2026">
+            <Input
+              value={campaign}
+              onChange={(event) => setCampaign(event.target.value)}
+              placeholder="不参与活动可留空"
+              maxLength={64}
             />
           </Field>
           <Field label="备注" className="sm:col-span-2">

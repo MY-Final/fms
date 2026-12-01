@@ -13,13 +13,7 @@ import {
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
-import {
-  deleteSiteRevenue,
-  fetchSiteRevenuePage,
-  fetchSiteRevenueSites,
-  fetchSiteRevenueStats,
-  syncSiteRevenues,
-} from "@/api/relay"
+import { deleteSiteRevenue, fetchRelayCampaigns, fetchSiteRevenuePage, fetchSiteRevenueSites, fetchSiteRevenueStats, syncSiteRevenues } from "@/api/relay"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -82,6 +76,7 @@ export function RevenuePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "")
   const [customerName, setCustomerName] = useState(() => searchParams.get("customer") ?? "")
+  const [campaign, setCampaign] = useState(() => searchParams.get("campaign") ?? "")
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [status, setStatus] = useState("")
   const [source, setSource] = useState("")
@@ -129,6 +124,7 @@ export function RevenuePage() {
 
   const statsQuery = useQuery({ queryKey: ["relay-revenue-stats"], queryFn: fetchSiteRevenueStats })
   const sitesQuery = useQuery({ queryKey: ["relay-revenue-sites"], queryFn: fetchSiteRevenueSites })
+  const campaignsQuery = useQuery({ queryKey: ["relay-campaigns"], queryFn: fetchRelayCampaigns })
   const analyticsQuery = useQuery({
     queryKey: ["relay-revenue-analytics"],
     queryFn: async () => {
@@ -147,7 +143,7 @@ export function RevenuePage() {
     staleTime: 60_000,
   })
   const listQuery = useQuery({
-    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, siteName, customerName, dateRange.from, dateRange.to],
+    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, siteName, customerName, campaign, dateRange.from, dateRange.to],
     queryFn: () =>
       fetchSiteRevenuePage({
         current: page,
@@ -311,6 +307,27 @@ export function RevenuePage() {
                 ))}
               </SelectContent>
             </Select>
+            {(campaignsQuery.data?.items.length ?? 0) > 0 && (
+              <Select
+                value={campaign || "all"}
+                onValueChange={(value) => {
+                  setCampaign(value === "all" ? "" : value)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="w-[150px]">
+                  <SelectValue placeholder="全部活动" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部活动</SelectItem>
+                  {campaignsQuery.data?.items.map((item) => (
+                    <SelectItem key={item.campaign} value={item.campaign}>
+                      {item.campaign}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <DateRangePicker
               value={dateRange}
               onChange={(next) => {
