@@ -23,6 +23,7 @@ import {
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
+import { MobileCard, MobileList } from "@/components/shared/mobile-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { TablePagination } from "@/components/shared/table-pagination"
@@ -352,7 +353,7 @@ export function RevenuePage() {
           />
         ) : (
           <>
-            <Table>
+            <Table className="hidden md:table">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-4">站点 / 用户</TableHead>
@@ -455,6 +456,36 @@ export function RevenuePage() {
                 })}
               </TableBody>
             </Table>
+            <MobileList>
+              {records.map((item) => (
+                <MobileCard
+                  key={item.id}
+                  title={item.siteName}
+                  subtitle={item.customerName ? `客户：${item.customerName}` : undefined}
+                  badges={
+                    <>
+                      <Badge variant={relayStatusTone(item.status)}>
+                        {revenueStatusLabels[item.status] ?? item.status}
+                      </Badge>
+                      <Badge variant="muted">
+                        {revenueSourceLabels[item.source] ?? item.source}
+                      </Badge>
+                    </>
+                  }
+                  fields={[
+                    { label: "实收金额", value: formatMoney(item.amount), emphasis: true },
+                    {
+                      label: "额度",
+                      value:
+                        item.quotaAmount == null ? "—" : `${item.quotaAmount} ${item.quotaCurrency}`,
+                    },
+                    { label: "收款时间", value: formatDateTime(item.receivedTime) },
+                    { label: "支付方式", value: item.paymentMethod ?? "—" },
+                  ]}
+                  onClick={() => setDetailItem(item)}
+                />
+              ))}
+            </MobileList>
             <TablePagination
               total={listQuery.data?.total ?? 0}
               current={listQuery.data?.current ?? page}

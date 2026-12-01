@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/table"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
+import { MobileCard, MobileList } from "@/components/shared/mobile-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
@@ -346,7 +347,7 @@ export function RelayPage() {
           />
         ) : (
           <>
-            <Table>
+            <Table className="hidden md:table">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {canEdit && (
@@ -483,6 +484,57 @@ export function RelayPage() {
                 })}
               </TableBody>
             </Table>
+            <MobileList>
+              {records.map((item) => (
+                <MobileCard
+                  key={item.id}
+                  title={<PlatformBadge platform={item.platform} />}
+                  subtitle={
+                    [item.accountLabel, item.transactionNo].filter(Boolean).join(" · ") || undefined
+                  }
+                  badges={
+                    <>
+                      <Badge variant={relayStatusTone(item.status)}>
+                        {relayStatusLabels[item.status] ?? item.status}
+                      </Badge>
+                      {item.settlementType === "CREDIT" && <Badge variant="muted">垫资</Badge>}
+                    </>
+                  }
+                  fields={[
+                    { label: "金额", value: formatMoney(item.amount), emphasis: true },
+                    {
+                      label: "信用额度",
+                      value:
+                        item.creditAmount == null
+                          ? "—"
+                          : `${item.creditAmount} ${item.creditCurrency}`,
+                    },
+                    { label: "支付时间", value: formatDateTime(item.paidTime) },
+                    {
+                      label: "单价成本",
+                      value: item.unitCost == null ? "—" : `¥${Number(item.unitCost).toFixed(4)}`,
+                    },
+                  ]}
+                  footer={
+                    <>
+                      <PaymentChannelBadge
+                        channel={item.paymentChannel}
+                        label={channelDict.labelOf(item.paymentChannel)}
+                      />
+                      {canEdit && (
+                        <Checkbox
+                          checked={selectedIds.includes(item.id)}
+                          disabled={item.status !== "PENDING"}
+                          onCheckedChange={(checked) => toggleSelect(item.id, Boolean(checked))}
+                          aria-label={`选择 ${item.platform}`}
+                        />
+                      )}
+                    </>
+                  }
+                  onClick={() => setDetailItem(item)}
+                />
+              ))}
+            </MobileList>
             <TablePagination
               total={listQuery.data?.total ?? 0}
               current={listQuery.data?.current ?? page}
