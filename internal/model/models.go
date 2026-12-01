@@ -572,6 +572,7 @@ type SiteRevenue struct {
 	PaymentMethod *string             `gorm:"column:payment_method"`
 	TradeNo       *string             `gorm:"column:trade_no"`
 	Status        string              `gorm:"column:status"`
+	Campaign      *string             `gorm:"column:campaign"`
 	Remark        *string             `gorm:"column:remark"`
 }
 

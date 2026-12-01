@@ -32,6 +32,7 @@ func (h *RevenueHandler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.GET("/sites", query, h.Sites)
 	group.GET("/customers", query, h.Customers)
 	group.GET("/profit", query, h.Profit)
+	group.GET("/campaigns", query, h.Campaigns)
 	group.GET("/customers/profiles", query, h.ListCustomerProfiles)
 	group.POST("/customers/profiles", edit, h.CreateCustomerProfile)
 	group.PUT("/customers/profiles/:id", edit, h.UpdateCustomerProfile)
@@ -131,6 +132,7 @@ func (h *RevenueHandler) parseQuery(c *gin.Context) (RevenueQueryDTO, bool) {
 		SiteName:      c.Query("siteName"),
 		PaymentMethod: c.Query("paymentMethod"),
 		CustomerName:  c.Query("customerName"),
+		Campaign:      c.Query("campaign"),
 	}
 	if !web.Validate(web.Failer(c),
 		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
@@ -138,6 +140,7 @@ func (h *RevenueHandler) parseQuery(c *gin.Context) (RevenueQueryDTO, bool) {
 		func() string { return web.MaxLen(query.Source, 32, "收入来源不合法") },
 		func() string { return web.MaxLen(query.SiteName, 100, "站点名称最多 100 个字符") },
 		func() string { return web.MaxLen(query.CustomerName, 100, "客户名最多 100 个字符") },
+		func() string { return web.MaxLen(query.Campaign, 64, "活动批次最多 64 个字符") },
 		func() string { return web.MaxLen(query.PaymentMethod, 32, "支付方式最多 32 个字符") },
 	) {
 		return query, false
@@ -209,6 +212,16 @@ func (h *RevenueHandler) Customers(c *gin.Context) {
 		return
 	}
 	result, err := h.svc.Customers(c.Request.Context(), page, query, cauth.SessionFrom(c))
+	if err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, result)
+}
+
+// Campaigns 活动批次收入效果汇总。
+func (h *RevenueHandler) Campaigns(c *gin.Context) {
+	result, err := h.svc.Campaigns(c.Request.Context(), cauth.SessionFrom(c))
 	if err != nil {
 		api.Fail(c, err)
 		return

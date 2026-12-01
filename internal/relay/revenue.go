@@ -25,6 +25,7 @@ type RevenueCreateDTO struct {
 	PaymentMethod string           `json:"paymentMethod"`
 	TradeNo       string           `json:"tradeNo"`
 	Status        string           `json:"status"`
+	Campaign      string           `json:"campaign"`
 	Remark        string           `json:"remark"`
 }
 
@@ -37,6 +38,7 @@ type RevenueQueryDTO struct {
 	SiteName      string    `json:"siteName"`
 	PaymentMethod string    `json:"paymentMethod"`
 	CustomerName  string    `json:"customerName"`
+	Campaign      string    `json:"campaign"`
 	FromDate      *api.Date `json:"fromDate"`
 	ToDate        *api.Date `json:"toDate"`
 }
@@ -53,6 +55,7 @@ type RevenueVO struct {
 	PaymentMethod *string      `json:"paymentMethod"`
 	TradeNo       *string      `json:"tradeNo"`
 	Status        string       `json:"status"`
+	Campaign      *string      `json:"campaign"`
 	Remark        *string      `json:"remark"`
 	CreateTime    api.Time     `json:"createTime"`
 	UpdateTime    api.Time     `json:"updateTime"`
@@ -101,6 +104,9 @@ func (s *RevenueService) Page(ctx context.Context, page api.PageQuery, query Rev
 	}
 	if customer := strings.TrimSpace(query.CustomerName); customer != "" {
 		q = q.Where("customer_name = ?", customer)
+	}
+	if campaign := strings.TrimSpace(query.Campaign); campaign != "" {
+		q = q.Where("campaign = ?", campaign)
 	}
 	if method := strings.TrimSpace(query.PaymentMethod); method != "" {
 		q = q.Where("payment_method = ?", method)
@@ -223,6 +229,7 @@ func (s *RevenueService) Update(ctx context.Context, id int64, dto RevenueUpdate
 		"payment_method": row.PaymentMethod,
 		"trade_no":       row.TradeNo,
 		"status":         row.Status,
+		"campaign":       row.Campaign,
 		"remark":         row.Remark,
 	})
 	if result.Error != nil {
@@ -307,6 +314,7 @@ func buildRevenueItem(dto RevenueCreateDTO) (model.SiteRevenue, error) {
 		PaymentMethod: trimToNull(dto.PaymentMethod),
 		TradeNo:       trimToNull(dto.TradeNo),
 		Status:        status,
+		Campaign:      trimToNull(dto.Campaign),
 		Remark:        trimToNull(dto.Remark),
 	}, nil
 }
@@ -329,6 +337,7 @@ func toRevenueVO(row model.SiteRevenue) RevenueVO {
 		PaymentMethod: row.PaymentMethod,
 		TradeNo:       row.TradeNo,
 		Status:        row.Status,
+		Campaign:      row.Campaign,
 		Remark:        row.Remark,
 		CreateTime:    api.Time{Time: row.CreateTime},
 		UpdateTime:    api.Time{Time: row.UpdateTime},
