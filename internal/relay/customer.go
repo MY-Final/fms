@@ -351,18 +351,41 @@ func (s *RevenueService) customerCheckins(ctx context.Context, tenantID int64,
 		Currency     string
 	}
 	var rows []row
-	err := s.db.WithContext(tenant.WithIgnore(ctx)).Table("site_checkin_reward").
-		Select(`customer_name, COUNT(*) AS times,
+	err := s.db.WithContext(tenant.WithIgnore(ctx)).Table("site_checkin_detail").
+		Select(`username AS customer_name, COUNT(*) AS times,
 			CAST(COALESCE(SUM(quota_amount), 0) AS CHAR) AS quota,
 			MAX(quota_currency) AS currency`).
-		Where("tenant_id = ? AND deleted = 0 AND customer_name IN ?", tenantID, names).
-		Group("customer_name").Scan(&rows).Error
+		Where("tenant_id = ? AND deleted = 0 AND username IN ?", tenantID, names).
+		Group("username").Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
-	for _, row := range rows {
-		out[row.CustomerName] = checkinStat{
-			Times: row.Times, Quota: parseMoney(row.Quota), Currency: row.Currency,
+	for _, r := range rows {
+		out[r.CustomerName] = checkinStat{
+			Times: r.Times, Quota: parseMoney(r.Quota).Round(4), Currency: r.Currency,
+		}
+	}
+
+	var manualRows []row
+	err = s.db.WithContext(tenant.WithIgnore(ctx)).Table("site_checkin_reward").
+		Select(`customer_name, COALESCE(SUM(checkin_count), 0) AS times,
+			CAST(COALESCE(SUM(quota_amount), 0) AS CHAR) AS quota,
+			MAX(quota_currency) AS currency`).
+		Where("tenant_id = ? AND deleted = 0 AND customer_name IN ?", tenantID, names).
+		Group("customer_name").Scan(&manualRows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range manualRows {
+		prev := out[r.CustomerName]
+		currency := prev.Currency
+		if currency == "" {
+			currency = r.Currency
+		}
+		out[r.CustomerName] = checkinStat{
+			Times:    prev.Times + r.Times,
+			Quota:    prev.Quota.Add(parseMoney(r.Quota)).Round(4),
+			Currency: currency,
 		}
 	}
 	return out, nil
