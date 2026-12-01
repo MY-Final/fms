@@ -1,12 +1,20 @@
 import { useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "react-router-dom"
-import { CircleDollarSign, Coins, SearchX, UserRound, Users } from "lucide-react"
+import { CircleDollarSign, Coins, Crown, ExternalLink, SearchX, UserRound, Users } from "lucide-react"
 
-import { fetchRelayCustomers, fetchSiteRevenueSites } from "@/api/relay"
+import { fetchRelayCustomers, fetchSiteRevenuePage, fetchSiteRevenueSites } from "@/api/relay"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Select,
   SelectContent,
@@ -24,14 +32,50 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { EmptyState } from "@/components/shared/empty-state"
+import { MobileCard, MobileList } from "@/components/shared/mobile-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { CustomerProfileDialog } from "@/pages/relay/customer-profile-dialog"
+import { PlatformBadge } from "@/pages/relay/relay-visuals"
+import { relayStatusTone } from "@/lib/badges"
+import { revenueStatusLabels } from "@/lib/constants"
 import { formatDateTime, formatMoney } from "@/lib/format"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
+import { cn } from "@/lib/utils"
 import type { CustomerVO } from "@/types/relay"
+
+function customerTier(totalAmount: number) {
+  if (totalAmount >= 1000) {
+    return {
+      label: "核心",
+      variant: "violet" as const,
+      amountClass: "font-semibold text-violet-600 dark:text-violet-400",
+      rowClass: "bg-violet-500/[0.03] hover:bg-violet-500/[0.06]",
+      crown: true,
+    }
+  }
+  if (totalAmount >= 300) {
+    return {
+      label: "大客户",
+      variant: "warning" as const,
+      amountClass: "font-semibold text-amber-600 dark:text-amber-400",
+      rowClass: "bg-amber-500/[0.025] hover:bg-amber-500/[0.055]",
+      crown: false,
+    }
+  }
+  if (totalAmount >= 100) {
+    return {
+      label: "优质",
+      variant: "info" as const,
+      amountClass: "font-medium text-sky-600 dark:text-sky-400",
+      rowClass: "",
+      crown: false,
+    }
+  }
+  return null
+}
 
 export function CustomersPage() {
   const navigate = useNavigate()
@@ -43,6 +87,7 @@ export function CustomersPage() {
   const [tag, setTag] = useState("")
   const [profileOpen, setProfileOpen] = useState(false)
   const [profileCustomer, setProfileCustomer] = useState<CustomerVO | null>(null)
+  const [revenuesCustomer, setRevenuesCustomer] = useState<CustomerVO | null>(null)
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(20)
 
@@ -101,8 +146,19 @@ export function CustomersPage() {
   )
 
   const openRevenues = (customer: CustomerVO) => {
-    navigate(`/relay/revenues?customer=${encodeURIComponent(customer.customerName)}`)
+    setRevenuesCustomer(customer)
   }
+
+  const customerRevenuesQuery = useQuery({
+    queryKey: ["relay-customer-revenues", revenuesCustomer?.customerName],
+    queryFn: () =>
+      fetchSiteRevenuePage({
+        current: 1,
+        size: 50,
+        customerName: revenuesCustomer?.customerName,
+      }),
+    enabled: Boolean(revenuesCustomer),
+  })
 
   return (
     <div className="grid gap-5">
@@ -209,7 +265,7 @@ export function CustomersPage() {
           />
         ) : (
           <>
-            <Table>
+            <Table className="hidden md:table">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-4">客户</TableHead>
@@ -224,15 +280,23 @@ export function CustomersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {customers.map((customer) => (
+                {customers.map((customer) => {
+                  const tier = customerTier(Number(customer.totalAmount) || 0)
+                  return (
                   <TableRow
                     key={customer.customerName}
-                    className="cursor-pointer"
+                    className={cn("cursor-pointer", tier?.rowClass)}
                     onClick={() => openRevenues(customer)}
                   >
                     <TableCell className="pl-4">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[13px] font-medium">{customer.customerName}</span>
+                        {tier && (
+                          <Badge variant={tier.variant} className="h-4 px-1.5 text-[10px]">
+                            {tier.crown && <Crown className="size-2.5" />}
+                            {tier.label}
+                          </Badge>
+                        )}
                         {customer.aliases.length > 0 && (
                           <span className="text-[10px] text-muted-foreground">
                             +{customer.aliases.length} 别名
@@ -251,13 +315,11 @@ export function CustomersPage() {
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         {customer.siteNames.map((site) => (
-                          <Badge key={site} variant="muted">
-                            {site}
-                          </Badge>
+                          <PlatformBadge key={site} platform={site} />
                         ))}
                       </div>
                     </TableCell>
-                    <TableCell className="num text-right font-medium">
+                    <TableCell className={cn("num text-right font-medium", tier?.amountClass)}>
                       {formatMoney(customer.totalAmount)}
                     </TableCell>
                     <TableCell className="num text-right">{customer.revenueCount}</TableCell>
@@ -268,7 +330,18 @@ export function CustomersPage() {
                       <div className="text-[12px]">
                         {customer.lastOrderAt ? formatDateTime(customer.lastOrderAt) : "—"}
                       </div>
-                      <div className="mt-0.5 text-[10px] text-muted-foreground">
+                      <div
+                        className={cn(
+                          "mt-0.5 text-[10px]",
+                          customer.silentDays <= 0
+                            ? "font-medium text-emerald-600 dark:text-emerald-400"
+                            : customer.silentDays <= 7
+                              ? "text-sky-600 dark:text-sky-400"
+                              : customer.silentDays > 30
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-muted-foreground",
+                        )}
+                      >
                         {customer.silentDays <= 0
                           ? "今天有单"
                           : customer.silentDays > 30
@@ -316,9 +389,69 @@ export function CustomersPage() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  )
+                })}
               </TableBody>
             </Table>
+            <MobileList>
+              {customers.map((customer) => (
+                <MobileCard
+                  key={customer.customerName}
+                  title={customer.customerName}
+                  subtitle={
+                    customer.aliases.length > 0
+                      ? `别名：${customer.aliases.join("、")}`
+                      : customer.firstOrderAt
+                        ? `首次 ${formatDateTime(customer.firstOrderAt)}`
+                        : undefined
+                  }
+                  badges={customer.tags.map((item) => (
+                    <Badge key={item} variant="info">
+                      {item}
+                    </Badge>
+                  ))}
+                  fields={[
+                    { label: "累计实收", value: formatMoney(customer.totalAmount), emphasis: true },
+                    { label: "订单数", value: customer.revenueCount },
+                    { label: "客单价", value: formatMoney(customer.avgAmount) },
+                    {
+                      label: "最近下单",
+                      value: customer.lastOrderAt
+                        ? `${formatDateTime(customer.lastOrderAt)} · ${customer.silentDays > 30 ? `沉默 ${customer.silentDays} 天` : `${customer.silentDays} 天前`}`
+                        : "—",
+                    },
+                  ]}
+                  footer={
+                    <>
+                      {customer.pendingAmount > 0 ? (
+                        <Badge variant="warning">
+                          待收 {formatMoney(customer.pendingAmount)} · {customer.pendingCount} 笔
+                        </Badge>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground">
+                          {customer.siteNames.join(" · ")}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setProfileCustomer(customer)
+                            setProfileOpen(true)
+                          }}
+                        >
+                          档案
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => openRevenues(customer)}>
+                          流水
+                        </Button>
+                      </div>
+                    </>
+                  }
+                />
+              ))}
+            </MobileList>
             <TablePagination
               total={data?.total ?? 0}
               current={data?.current ?? page}
@@ -340,6 +473,104 @@ export function CustomersPage() {
         customer={profileCustomer}
         onSaved={() => void queryClient.invalidateQueries({ queryKey: ["relay-customers"] })}
       />
+
+      <Dialog open={Boolean(revenuesCustomer)} onOpenChange={(open) => !open && setRevenuesCustomer(null)}>
+        <DialogContent className="sm:max-w-4xl">
+          {revenuesCustomer && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <span>{revenuesCustomer.customerName}</span>
+                  <Badge variant="muted" className="num">
+                    {customerRevenuesQuery.data?.total ?? revenuesCustomer.revenueCount} 笔订单
+                  </Badge>
+                </DialogTitle>
+                <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[12px]">
+                  <span>累计实付：<strong className="num text-foreground">{formatMoney(revenuesCustomer.totalAmount)}</strong></span>
+                  <span>订单数：<strong className="num text-foreground">{revenuesCustomer.revenueCount}</strong></span>
+                  {Number(revenuesCustomer.pendingAmount) > 0 && (
+                    <span>待收款：<strong className="num text-amber-600">{formatMoney(revenuesCustomer.pendingAmount)}</strong></span>
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="scrollbar-thin max-h-[60dvh] overflow-y-auto rounded-lg border border-border">
+                {customerRevenuesQuery.isLoading ? (
+                  <div className="grid gap-2 p-4">
+                    {Array.from({ length: 5 }).map((_, idx) => (
+                      <Skeleton key={idx} className="h-9 w-full" />
+                    ))}
+                  </div>
+                ) : (customerRevenuesQuery.data?.records ?? []).length === 0 ? (
+                  <EmptyState
+                    icon={CircleDollarSign}
+                    title="暂无消费流水"
+                    description="该客户名下暂无站点收入记录。"
+                    className="py-10"
+                  />
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="pl-4">站点</TableHead>
+                        <TableHead>下单时间</TableHead>
+                        <TableHead className="text-right">实付金额</TableHead>
+                        <TableHead className="text-right">状态</TableHead>
+                        <TableHead className="pr-4">备注</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {(customerRevenuesQuery.data?.records ?? []).map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell className="pl-4">
+                            <PlatformBadge platform={item.siteName} />
+                          </TableCell>
+                          <TableCell className="num text-[12px] text-muted-foreground">
+                            {formatDateTime(item.receivedTime)}
+                          </TableCell>
+                          <TableCell className="num text-right font-semibold">
+                            {formatMoney(item.amount)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Badge variant={relayStatusTone(item.status)}>
+                              {revenueStatusLabels[item.status] ?? item.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell
+                            className="pr-4 text-[12px] leading-5 whitespace-normal break-words text-muted-foreground"
+                            title={item.remark ?? undefined}
+                          >
+                            {item.remark || "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+
+              <DialogFooter className="gap-2 sm:justify-between">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const name = revenuesCustomer.customerName
+                    setRevenuesCustomer(null)
+                    navigate(`/relay/revenues?customer=${encodeURIComponent(name)}`, {
+                      state: { from: { label: "客户台账", to: "/relay/customers" } },
+                    })
+                  }}
+                >
+                  <ExternalLink className="size-3.5" /> 前往站点收入页
+                </Button>
+                <Button size="sm" onClick={() => setRevenuesCustomer(null)}>
+                  关闭
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
