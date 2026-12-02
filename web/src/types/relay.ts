@@ -300,6 +300,7 @@ export interface RevenueSyncResultVO {
   inserted: number
   skippedDuplicate: number
   skippedExcluded: number
+  repaired: number
 }
 
 export interface CheckinSyncResultVO {

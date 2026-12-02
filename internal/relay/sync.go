@@ -25,10 +25,10 @@ import (
 )
 
 type SyncCredentials struct {
-	SiteName      string
-	BaseURL       string
-	AccessToken   string
-	APIUserID     string
+	SiteName       string
+	BaseURL        string
+	AccessToken    string
+	APIUserID      string
 	ExcludedUsers  string
 	LastSyncStatus string
 }
@@ -44,6 +44,8 @@ type RevenueSyncResultVO struct {
 	Inserted         int    `json:"inserted"`
 	SkippedDuplicate int    `json:"skippedDuplicate"`
 	SkippedExcluded  int    `json:"skippedExcluded"`
+	// Repaired 是本次同步顺带修正的历史记录数（旧版本把「手动补单」金额记成了 0）。
+	Repaired int `json:"repaired"`
 }
 
 type CheckinSyncResultVO struct {
@@ -94,12 +96,15 @@ type newAPILogItem struct {
 	Content   string `json:"content"`
 	Quota     int64  `json:"quota"`
 	RequestID string `json:"request_id"`
+	Other     string `json:"other"`
 }
 
 var (
 	reYuanAmount = regexp.MustCompile(`(?:实付|支付|payment amount[:：]?)\s*[¥￥]?\s*([0-9]+(?:\.[0-9]+)?)`)
 	reQuotaNum   = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)`)
 	reReason     = regexp.MustCompile(`原因[：:]\s*([^\s，,;；]+)`)
+	// new-api 的财务补单日志：Manually credited user 292: paid 15000000, bonus 0; reason: 支付宝
+	reManualCredit = regexp.MustCompile(`(?i)\bpaid\s+(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*bonus\s+(-?[0-9]+(?:\.[0-9]+)?)`)
 )
 
 func (s *SyncService) SyncRevenues(ctx context.Context) (RevenueSyncResultVO, error) {
@@ -121,17 +126,23 @@ func (s *SyncService) SyncRevenues(ctx context.Context) (RevenueSyncResultVO, er
 	excludedSet := parseExcludedUsers(creds.ExcludedUsers)
 
 	var existingRows []struct {
+		ID      int64   `gorm:"column:id"`
 		TradeNo *string `gorm:"column:trade_no"`
 		Remark  *string `gorm:"column:remark"`
+		Amount  string  `gorm:"column:amount"`
 	}
 	if err := s.db.WithContext(ctx).Model(&model.SiteRevenue{}).
-		Select("trade_no, remark").
+		Select("id, trade_no, remark, amount").
 		Where("site_name = ?", creds.SiteName).
 		Find(&existingRows).Error; err != nil {
 		return RevenueSyncResultVO{}, err
 	}
+	type existingRevenue struct {
+		ID     int64
+		Amount decimal.Decimal
+	}
 	seenTradeNo := make(map[string]bool, len(existingRows))
-	seenLogID := make(map[string]bool, len(existingRows))
+	seenLogID := make(map[string]existingRevenue, len(existingRows))
 	for _, r := range existingRows {
 		if r.TradeNo != nil && strings.TrimSpace(*r.TradeNo) != "" {
 			seenTradeNo[strings.TrimSpace(*r.TradeNo)] = true
@@ -140,13 +151,14 @@ func (s *SyncService) SyncRevenues(ctx context.Context) (RevenueSyncResultVO, er
 			if idx := strings.Index(*r.Remark, "日志 #"); idx >= 0 {
 				rest := (*r.Remark)[idx+len("日志 #"):]
 				if end := strings.IndexAny(rest, "；; "); end > 0 {
-					seenLogID[rest[:end]] = true
+					seenLogID[rest[:end]] = existingRevenue{ID: r.ID, Amount: parseMoney(r.Amount)}
 				}
 			}
 		}
 	}
 
 	toInsert := make([]model.SiteRevenue, 0)
+	repairByID := make(map[int64]model.SiteRevenue)
 	skippedDup := 0
 	skippedExcl := 0
 	seenBatch := make(map[string]bool)
@@ -165,13 +177,21 @@ func (s *SyncService) SyncRevenues(ctx context.Context) (RevenueSyncResultVO, er
 		if tradeNo == "" {
 			tradeNo = "newapi-log-" + logIDStr
 		}
-		if seenTradeNo[tradeNo] || seenBatch[tradeNo] || (it.ID > 0 && seenLogID[logIDStr]) {
+		row := buildRevenueFromLog(tenantID, creds.SiteName, it, tradeNo)
+		existing, seenByLog := existingRevenue{}, false
+		if it.ID > 0 {
+			existing, seenByLog = seenLogID[logIDStr]
+		}
+		if seenTradeNo[tradeNo] || seenBatch[tradeNo] || seenByLog {
+			// 旧版本把「手动补单」的 paid 额度当成 0 入库，这里顺带修正历史记录。
+			if seenByLog && existing.ID > 0 && existing.Amount.IsZero() &&
+				(row.Amount.GreaterThan(decimal.Zero) || row.QuotaAmount.Decimal.GreaterThan(decimal.Zero)) {
+				repairByID[existing.ID] = row
+			}
 			skippedDup++
 			continue
 		}
 		seenBatch[tradeNo] = true
-
-		row := buildRevenueFromLog(tenantID, creds.SiteName, it, tradeNo)
 		toInsert = append(toInsert, row)
 	}
 
@@ -182,16 +202,34 @@ func (s *SyncService) SyncRevenues(ctx context.Context) (RevenueSyncResultVO, er
 		}
 	}
 
+	repaired := 0
+	for id, row := range repairByID {
+		result := s.db.WithContext(ctx).Model(&model.SiteRevenue{}).
+			Where("id = ?", id).
+			Updates(map[string]any{
+				"amount":       row.Amount,
+				"quota_amount": row.QuotaAmount,
+			})
+		if result.Error != nil {
+			s.reportFailure(ctx, creds, "收入修正失败: "+result.Error.Error())
+			return RevenueSyncResultVO{}, result.Error
+		}
+		if result.RowsAffected > 0 {
+			repaired++
+		}
+	}
+
 	res := RevenueSyncResultVO{
 		SiteName:         creds.SiteName,
 		TotalFetched:     len(items),
 		Inserted:         len(toInsert),
 		SkippedDuplicate: skippedDup,
 		SkippedExcluded:  skippedExcl,
+		Repaired:         repaired,
 	}
 	s.provider.RecordSyncResult(ctx, "SUCCESS",
-		fmt.Sprintf("收入同步完成：拉取 %d 条，新增 %d 条，跳过重复 %d 条，排除账号 %d 条",
-			res.TotalFetched, res.Inserted, res.SkippedDuplicate, res.SkippedExcluded))
+		fmt.Sprintf("收入同步完成：拉取 %d 条，新增 %d 条，修正 %d 条，跳过重复 %d 条，排除账号 %d 条",
+			res.TotalFetched, res.Inserted, res.Repaired, res.SkippedDuplicate, res.SkippedExcluded))
 	return res, nil
 }
 
@@ -454,6 +492,42 @@ func shouldSkipRevenueLog(content string) bool {
 		strings.Contains(content, "重置用户额度")
 }
 
+// manualCreditFromLog 解析 new-api 财务补单日志里的 paid/bonus 额度（单位：NewAPI quota）。
+// 新日志在 other.op.params 里带结构化字段，旧日志只有 Content，两种都兜底。
+func manualCreditFromLog(it newAPILogItem) (paid, bonus float64, ok bool) {
+	if raw := strings.TrimSpace(it.Other); raw != "" {
+		var other struct {
+			Op *struct {
+				Action string `json:"action"`
+				Params struct {
+					PaidDelta  *float64 `json:"paid_delta"`
+					BonusDelta *float64 `json:"bonus_delta"`
+				} `json:"params"`
+			} `json:"op"`
+		}
+		if err := json.Unmarshal([]byte(raw), &other); err == nil && other.Op != nil {
+			params := other.Op.Params
+			if params.PaidDelta != nil || params.BonusDelta != nil {
+				if params.PaidDelta != nil {
+					paid = *params.PaidDelta
+				}
+				if params.BonusDelta != nil {
+					bonus = *params.BonusDelta
+				}
+				return paid, bonus, true
+			}
+		}
+	}
+	if m := reManualCredit.FindStringSubmatch(it.Content); len(m) >= 3 {
+		p, errP := strconv.ParseFloat(m[1], 64)
+		b, errB := strconv.ParseFloat(m[2], 64)
+		if errP == nil && errB == nil {
+			return p, b, true
+		}
+	}
+	return 0, 0, false
+}
+
 func buildRevenueFromLog(tenantID int64, siteName string, it newAPILogItem, tradeNo string) model.SiteRevenue {
 	content := strings.TrimSpace(it.Content)
 	lower := strings.ToLower(content)
@@ -470,7 +544,21 @@ func buildRevenueFromLog(tenantID int64, siteName string, it newAPILogItem, trad
 	paymentMethod := detectPaymentMethod(content)
 	amount := quotaVal
 
+	// new-api 财务补单日志：paid/bonus 的单位是 NewAPI quota（500000 = 1 元），
+	// 实收只算 paid，发放额度算 paid + bonus。兼容旧日志只有 Content 的情况。
+	paidUnits, bonusUnits, manualCredit := manualCreditFromLog(it)
+	if manualCredit {
+		quotaVal = math.Round((paidUnits+bonusUnits)/500000.0*100) / 100
+		amount = math.Round(paidUnits/500000.0*100) / 100
+		if paidUnits <= 0 {
+			// 只赠送、没实收，归到手动入账，避免拉高收入口径。
+			source = "manual"
+		}
+	}
+
 	switch {
+	case manualCredit:
+		// 金额与额度已在上方按 paid/bonus 换算，这里不再走关键词兜底。
 	case strings.Contains(content, "兑换码") || strings.Contains(lower, "redemption"):
 		source = "redemption"
 		paymentMethod = "redemption_code"
