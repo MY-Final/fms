@@ -98,12 +98,18 @@ export function RevenuePage() {
     onSuccess: (res) => {
       toast.success(
         `同步完成：新增 ${res.inserted} 条，跳过重复 ${res.skippedDuplicate} 条` +
+          (res.repaired > 0 ? `，修正历史金额 ${res.repaired} 条` : "") +
           (res.skippedExcluded > 0 ? `，排除内部账号 ${res.skippedExcluded} 条` : "")
       )
       queryClient.invalidateQueries({ queryKey: ["site-revenues"] })
       queryClient.invalidateQueries({ queryKey: ["site-revenue-stats"] })
       queryClient.invalidateQueries({ queryKey: ["site-revenue-sites"] })
       queryClient.invalidateQueries({ queryKey: ["site-revenue-analytics"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-campaigns"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-customers"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-customer-revenues"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-profit"] })
+      queryClient.invalidateQueries({ queryKey: ["relay-checkin-leaderboard"] })
     },
   })
 
@@ -120,6 +126,8 @@ export function RevenuePage() {
     if (q !== null) setKeyword(q)
     const customer = searchParams.get("customer")
     if (customer !== null) setCustomerName(customer)
+    const campaignParam = searchParams.get("campaign")
+    if (campaignParam !== null) setCampaign(campaignParam)
   }, [searchParams])
 
   const statsQuery = useQuery({ queryKey: ["relay-revenue-stats"], queryFn: fetchSiteRevenueStats })
@@ -153,6 +161,7 @@ export function RevenuePage() {
         source: source || undefined,
         siteName: siteName || undefined,
         customerName: customerName || undefined,
+        campaign: campaign || undefined,
         fromDate: dateRange.from || undefined,
         toDate: dateRange.to || undefined,
       }),
@@ -167,6 +176,11 @@ export function RevenuePage() {
     void queryClient.invalidateQueries({ queryKey: ["relay-revenue-stats"] })
     void queryClient.invalidateQueries({ queryKey: ["relay-revenue-analytics"] })
     void queryClient.invalidateQueries({ queryKey: ["relay-revenue-sites"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-campaigns"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-customers"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-customer-revenues"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-profit"] })
+    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-leaderboard"] })
   }
 
   const deleteMutation = useMutation({
@@ -248,6 +262,19 @@ export function RevenuePage() {
                 }}
               >
                 客户：{customerName} <X className="size-3.5" />
+              </Button>
+            )}
+            {campaign && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setCampaign("")
+                  setPage(1)
+                  setSearchParams({}, { replace: true })
+                }}
+              >
+                活动：{campaign} <X className="size-3.5" />
               </Button>
             )}
             <Select
@@ -341,11 +368,14 @@ export function RevenuePage() {
               size="sm"
               onClick={() => {
                 setKeyword("")
+                setCustomerName("")
+                setCampaign("")
                 setSource("")
                 setStatus("")
                 setSiteName("")
                 setDateRange({ preset: "all", from: "", to: "" })
                 setPage(1)
+                setSearchParams({}, { replace: true })
               }}
             >
               <SearchX /> 清空
@@ -358,7 +388,11 @@ export function RevenuePage() {
         ) : records.length === 0 ? (
           <EmptyState
             icon={CircleDollarSign}
-            title={debouncedKeyword || status || source || siteName ? "没有匹配的收入记录" : "还没有站点收入记录"}
+            title={
+              debouncedKeyword || status || source || siteName || customerName || campaign
+                ? "没有匹配的收入记录"
+                : "还没有站点收入记录"
+            }
             description="记录来自 kunrouter 等自建站点的用户充值、套餐订阅与兑换码收款。"
             action={
               canAdd ? (
