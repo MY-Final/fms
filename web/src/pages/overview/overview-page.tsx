@@ -30,6 +30,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ListItemSkeleton, Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { useAuth } from "@/lib/auth"
 import {
@@ -219,6 +220,15 @@ export function OverviewPage() {
         }
       />
 
+      {(assetStatsQuery.isError || recentAssetsQuery.isError || subscriptionStatsQuery.isError || shoppingQuery.isError || billsQuery.isError || logsQuery.isError || upcomingQuery.isError) && (
+        <QueryErrorState
+          compact
+          title="部分概览数据加载失败"
+          description="当前看板可能不完整，请重试刷新数据。"
+          onRetry={() => void queryClient.invalidateQueries({ queryKey: ["overview"] })}
+        />
+      )}
+
       <SummaryStrip
         loading={(canAssets && assetStatsQuery.isLoading) || (canSubscriptions && subscriptionStatsQuery.isLoading)}
         items={[
@@ -340,6 +350,11 @@ export function OverviewPage() {
                 <Skeleton key={index} className="h-9 w-full" />
               ))}
             </div>
+          ) : upcomingQuery.isError && !upcomingQuery.data ? (
+            <QueryErrorState
+              title="待关注事件加载失败"
+              onRetry={() => void upcomingQuery.refetch()}
+            />
           ) : upcomingEvents.length === 0 ? (
             <EmptyState
               icon={CalendarClock}
@@ -395,6 +410,11 @@ export function OverviewPage() {
           <CardContent className="px-0">
             {assetStatsQuery.isLoading || recentAssetsQuery.isLoading ? (
               <ListItemSkeleton rows={4} />
+            ) : recentAssetsQuery.isError && !recentAssetsQuery.data ? (
+              <QueryErrorState
+                title="最近资产加载失败"
+                onRetry={() => void recentAssetsQuery.refetch()}
+              />
             ) : (recentAssetsQuery.data?.records ?? []).length === 0 ? (
               <EmptyState
                 icon={Box}
@@ -464,6 +484,8 @@ export function OverviewPage() {
                   </div>
                 ))}
               </div>
+            ) : logsQuery.isError && !logsQuery.data ? (
+              <QueryErrorState title="操作记录加载失败" onRetry={() => void logsQuery.refetch()} />
             ) : logs.length === 0 ? (
               <EmptyState icon={FileClock} title="暂无操作记录" description="新增资产、修改订阅等操作会记录在这里。" />
             ) : (
@@ -504,7 +526,12 @@ export function OverviewPage() {
             </Badge>
           </CardHeader>
           <CardContent>
-            {categories.length === 0 ? (
+            {subscriptionStatsQuery.isError && !subscriptionStatsQuery.data ? (
+              <QueryErrorState
+                title="订阅支出加载失败"
+                onRetry={() => void subscriptionStatsQuery.refetch()}
+              />
+            ) : categories.length === 0 ? (
               <EmptyState icon={CreditCard} title="暂无生效订阅" description="新增订阅后，这里会展示分类支出结构。" />
             ) : (
               <div className="grid gap-4 sm:grid-cols-[150px_1fr] sm:items-center">
@@ -564,7 +591,12 @@ export function OverviewPage() {
             )}
           </CardHeader>
           <CardContent>
-            {upcoming.length === 0 ? (
+            {subscriptionStatsQuery.isError && !subscriptionStatsQuery.data ? (
+              <QueryErrorState
+                title="续费提醒加载失败"
+                onRetry={() => void subscriptionStatsQuery.refetch()}
+              />
+            ) : upcoming.length === 0 ? (
               <EmptyState icon={CalendarClock} title="近期没有续费" description="未来 30 天内没有需要续费的订阅。" />
             ) : (
               <div className="grid gap-3">
@@ -612,7 +644,13 @@ export function OverviewPage() {
                 </span>
                 <Badge variant={dueBills.length > 0 ? "warning" : "muted"}>{dueBills.length}</Badge>
               </div>
-              {dueBills.length === 0 ? (
+              {billsQuery.isError && !billsQuery.data ? (
+                <QueryErrorState
+                  compact
+                  title="近期账单加载失败"
+                  onRetry={() => void billsQuery.refetch()}
+                />
+              ) : dueBills.length === 0 ? (
                 <div className="text-[11px] text-muted-foreground">七天内没有到期账单。</div>
               ) : (
                 <div className="grid gap-2">
@@ -633,7 +671,13 @@ export function OverviewPage() {
                 </span>
                 <Badge variant={shoppingTodos.length > 0 ? "info" : "muted"}>{shoppingTodos.length}</Badge>
               </div>
-              {shoppingTodos.length === 0 ? (
+              {shoppingQuery.isError && !shoppingQuery.data ? (
+                <QueryErrorState
+                  compact
+                  title="待买物品加载失败"
+                  onRetry={() => void shoppingQuery.refetch()}
+                />
+              ) : shoppingTodos.length === 0 ? (
                 <div className="text-[11px] text-muted-foreground">清单已清空。</div>
               ) : (
                 <div className="grid gap-2">

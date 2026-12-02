@@ -34,6 +34,7 @@ import {
 import { EmptyState } from "@/components/shared/empty-state"
 import { MobileCard, MobileList } from "@/components/shared/mobile-card"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { TablePagination } from "@/components/shared/table-pagination"
@@ -169,6 +170,10 @@ export function CustomersPage() {
 
       <SummaryStrip loading={customersQuery.isLoading} items={summary} />
 
+      {customersQuery.isError && (
+        <QueryErrorState compact title="客户台账加载失败" onRetry={() => void customersQuery.refetch()} />
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           value={keyword}
@@ -253,6 +258,8 @@ export function CustomersPage() {
               <Skeleton key={index} className="h-11 w-full" />
             ))}
           </div>
+        ) : customersQuery.isError && !customersQuery.data ? (
+          <QueryErrorState title="客户台账加载失败" onRetry={() => void customersQuery.refetch()} />
         ) : customers.length === 0 ? (
           <EmptyState
             icon={Users}

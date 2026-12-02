@@ -29,6 +29,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ImportDialog } from "@/components/shared/import-dialog"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
@@ -228,6 +229,14 @@ export function ShoppingPage() {
         ]}
       />
 
+      {listQuery.isError && (
+        <QueryErrorState
+          compact
+          title="购物清单加载失败"
+          onRetry={() => void listQuery.refetch()}
+        />
+      )}
+
       <Card className="gap-0 py-0">
         <Tabs
           value={tab}
@@ -311,6 +320,8 @@ export function ShoppingPage() {
             <ShoppingList
               items={activeList}
               loading={listQuery.isLoading}
+              error={listQuery.isError && !listQuery.data}
+              onRetry={() => void listQuery.refetch()}
               canEdit={canEdit}
               canDelete={canDelete}
               canStockIn={canStockIn}
@@ -331,6 +342,8 @@ export function ShoppingPage() {
             <ShoppingList
               items={activeList}
               loading={listQuery.isLoading}
+              error={listQuery.isError && !listQuery.data}
+              onRetry={() => void listQuery.refetch()}
               canEdit={canEdit}
               canDelete={canDelete}
               canStockIn={canStockIn}
@@ -421,6 +434,8 @@ export function ShoppingPage() {
 function ShoppingList({
   items,
   loading,
+  error,
+  onRetry,
   canEdit,
   canDelete,
   canStockIn,
@@ -432,6 +447,8 @@ function ShoppingList({
 }: {
   items: ShoppingItemVO[]
   loading: boolean
+  error: boolean
+  onRetry: () => void
   canEdit: boolean
   canDelete: boolean
   canStockIn: boolean
@@ -448,6 +465,15 @@ function ShoppingList({
           <Skeleton key={index} className="h-12 w-full" />
         ))}
       </div>
+    )
+  }
+  if (error) {
+    return (
+      <QueryErrorState
+        title="购物清单加载失败"
+        description="暂时无法读取清单记录，请稍后重试。"
+        onRetry={onRetry}
+      />
     )
   }
   if (items.length === 0) {

@@ -18,6 +18,7 @@ import {
 import { EmptyState } from "@/components/shared/empty-state"
 import { MobileCard, MobileList } from "@/components/shared/mobile-card"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { formatDate, formatMoney } from "@/lib/format"
 
@@ -43,6 +44,17 @@ export function CampaignsPage() {
           </Button>
         }
       />
+
+      {(campaignsQuery.isError || statsQuery.isError) && (
+        <QueryErrorState
+          compact
+          title={campaignsQuery.isError ? "活动数据加载失败" : "收入统计加载失败"}
+          onRetry={() => {
+            if (campaignsQuery.isError) void campaignsQuery.refetch()
+            if (statsQuery.isError) void statsQuery.refetch()
+          }}
+        />
+      )}
 
       <SummaryStrip
         loading={campaignsQuery.isLoading}
@@ -74,6 +86,8 @@ export function CampaignsPage() {
               <Skeleton key={index} className="h-11 w-full" />
             ))}
           </div>
+        ) : campaignsQuery.isError && !campaignsQuery.data ? (
+          <QueryErrorState title="活动数据加载失败" onRetry={() => void campaignsQuery.refetch()} />
         ) : items.length === 0 ? (
           <EmptyState
             icon={Megaphone}

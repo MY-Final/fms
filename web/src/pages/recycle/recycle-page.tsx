@@ -15,6 +15,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { Badge } from "@/components/ui/badge"
@@ -187,6 +188,10 @@ export function RecyclePage() {
         }
       />
 
+      {listQuery.isError && (
+        <QueryErrorState compact title="回收站列表加载失败" onRetry={() => void listQuery.refetch()} />
+      )}
+
       <Card className="gap-0 py-0">
         <CardContent className="p-0">
           <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
@@ -245,6 +250,12 @@ export function RecyclePage() {
 
           {listQuery.isLoading ? (
             <TableRowSkeleton rows={6} columns={6} />
+          ) : listQuery.isError && !listQuery.data ? (
+            <QueryErrorState
+              title="回收站列表加载失败"
+              description="暂时无法读取回收站记录，请稍后重试。"
+              onRetry={() => void listQuery.refetch()}
+            />
           ) : records.length === 0 ? (
             <EmptyState
               icon={Trash2}

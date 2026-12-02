@@ -45,6 +45,7 @@ import {
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { SummaryStrip } from "@/components/shared/summary-strip"
@@ -179,6 +180,14 @@ export function TasksPage() {
         ]}
       />
 
+      {tasksQuery.isError && (
+        <QueryErrorState
+          compact
+          title="任务列表加载失败"
+          onRetry={() => void tasksQuery.refetch()}
+        />
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           value={keyword}
@@ -222,6 +231,12 @@ export function TasksPage() {
               <Skeleton key={index} className="h-11 w-full" />
             ))}
           </div>
+        ) : tasksQuery.isError && !tasksQuery.data ? (
+          <QueryErrorState
+            title="任务列表加载失败"
+            description="暂时无法读取任务记录，请稍后重试。"
+            onRetry={() => void tasksQuery.refetch()}
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={CheckSquare}

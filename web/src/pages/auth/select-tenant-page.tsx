@@ -5,6 +5,7 @@ import { toast } from "sonner"
 
 import { myTenants } from "@/api/auth"
 import { BrandMark } from "@/components/layout/brand-mark"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -67,6 +68,16 @@ export function SelectTenantPage() {
         </div>
 
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
+          {tenantsQuery.isError ? (
+            <div className="sm:col-span-2">
+              <QueryErrorState
+                title="空间列表加载失败"
+                description="无法获取你加入的空间，请检查网络后重试。"
+                onRetry={() => void tenantsQuery.refetch()}
+              />
+            </div>
+          ) : (
+            <>
           {tenantsQuery.isLoading &&
             Array.from({ length: 2 }).map((_, index) => (
               <div key={index} className="rounded-xl border border-border bg-card p-5">
@@ -137,9 +148,11 @@ export function SelectTenantPage() {
               </button>
             )
           })}
+            </>
+          )}
         </div>
 
-        {!tenantsQuery.isLoading && (tenantsQuery.data ?? []).length === 0 && (
+        {!tenantsQuery.isError && !tenantsQuery.isLoading && (tenantsQuery.data ?? []).length === 0 && (
           <div className="mt-8 rounded-xl border border-dashed border-border bg-card p-8 text-center">
             <div className="text-sm font-medium text-foreground">还没有加入任何空间</div>
             <p className="mt-1 text-[12px] text-muted-foreground">

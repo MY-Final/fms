@@ -42,6 +42,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ImportDialog } from "@/components/shared/import-dialog"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { dateRangeFromUrl } from "@/lib/date-range"
@@ -284,6 +285,17 @@ export function SubscriptionsPage() {
         ]}
       />
 
+      {(itemsQuery.isError || statsQuery.isError) && (
+        <QueryErrorState
+          compact
+          title={itemsQuery.isError ? "订阅列表加载失败" : "订阅统计加载失败"}
+          onRetry={() => {
+            if (itemsQuery.isError) void itemsQuery.refetch()
+            if (statsQuery.isError) void statsQuery.refetch()
+          }}
+        />
+      )}
+
       <Card className="gap-0 py-0">
         <Tabs
           value={tab}
@@ -453,6 +465,12 @@ export function SubscriptionsPage() {
           <TabsContent value="items" className="m-0">
             {itemsQuery.isLoading ? (
               <TableRowSkeleton rows={7} columns={7} />
+            ) : itemsQuery.isError && !itemsQuery.data ? (
+              <QueryErrorState
+                title="订阅列表加载失败"
+                description="暂时无法读取订阅记录，请稍后重试。"
+                onRetry={() => void itemsQuery.refetch()}
+              />
             ) : items.length === 0 ? (
               <EmptyState
                 icon={CreditCard}

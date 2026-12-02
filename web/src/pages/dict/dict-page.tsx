@@ -51,6 +51,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Field, FormGrid } from "@/components/shared/form"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { useAuth } from "@/lib/auth"
 import { dictTypeLabels, permissionCodes } from "@/lib/constants"
@@ -150,6 +151,17 @@ export function DictionariesPage() {
         }
       />
 
+      {(itemsQuery.isError || typesQuery.isError) && (
+        <QueryErrorState
+          compact
+          title={itemsQuery.isError ? "字典项加载失败" : "字典类型加载失败"}
+          onRetry={() => {
+            if (itemsQuery.isError) void itemsQuery.refetch()
+            if (typesQuery.isError) void typesQuery.refetch()
+          }}
+        />
+      )}
+
       <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
         <Card className="h-fit gap-1 p-2">
           <div className="px-2 py-2 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
@@ -223,6 +235,8 @@ export function DictionariesPage() {
                 <Skeleton key={index} className="h-11 w-full" />
               ))}
             </div>
+          ) : itemsQuery.isError && !itemsQuery.data ? (
+            <QueryErrorState title="字典项加载失败" onRetry={() => void itemsQuery.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState
               icon={Tags}

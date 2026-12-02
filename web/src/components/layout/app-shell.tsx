@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom"
 
+import { ErrorBoundary } from "@/components/shared/error-boundary"
 import { SidebarContent } from "@/components/layout/sidebar"
 import { Topbar } from "@/components/layout/topbar"
 
@@ -15,7 +16,9 @@ export function AppShell() {
         <Topbar />
         <main className="mx-auto w-full max-w-[1480px] px-4 py-6 lg:px-7 lg:py-7">
           <div key={location.pathname} className="animate-content-enter">
-            <Outlet />
+            <ErrorBoundary>
+              <Outlet />
+            </ErrorBoundary>
           </div>
         </main>
       </div>

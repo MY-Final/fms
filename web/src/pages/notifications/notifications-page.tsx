@@ -28,6 +28,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { DatePicker, DateTimePicker } from "@/components/shared/date-picker"
 import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { EmptyState } from "@/components/shared/empty-state"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { Field, FormGrid } from "@/components/shared/form"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
@@ -53,6 +54,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -284,6 +286,11 @@ export function NotificationsPage() {
       />
 
       <SummaryStrip
+        loading={
+          unreadQuery.isLoading ||
+          (activeTab === "inbox" && inboxQuery.isLoading) ||
+          (activeTab === "reminders" && remindersQuery.isLoading)
+        }
         items={[
           {
             label: "未读通知",
@@ -300,6 +307,14 @@ export function NotificationsPage() {
           },
         ]}
       />
+
+      {unreadQuery.isError && (
+        <QueryErrorState
+          compact
+          title="未读通知数量加载失败"
+          onRetry={() => void unreadQuery.refetch()}
+        />
+      )}
 
       <Tabs
         value={activeTab}
@@ -408,7 +423,19 @@ export function NotificationsPage() {
                 )}
               </div>
 
-              {(inboxQuery.data?.records.length ?? 0) === 0 ? (
+              {inboxQuery.isLoading ? (
+                <div className="grid gap-2 py-2">
+                  {Array.from({ length: 4 }).map((_, index) => (
+                    <Skeleton key={index} className="h-16 w-full" />
+                  ))}
+                </div>
+              ) : inboxQuery.isError ? (
+                <QueryErrorState
+                  title="站内通知加载失败"
+                  description="暂时无法读取通知列表，请稍后重试。"
+                  onRetry={() => void inboxQuery.refetch()}
+                />
+              ) : (inboxQuery.data?.records.length ?? 0) === 0 ? (
                 <EmptyState
                   icon={Inbox}
                   title={inboxStatus === "unread" ? "暂无未读通知" : "暂无站内通知"}
@@ -512,7 +539,19 @@ export function NotificationsPage() {
                   />
                 </div>
 
-                {(remindersQuery.data?.records.length ?? 0) === 0 ? (
+                {remindersQuery.isLoading ? (
+                  <div className="grid gap-2 py-2">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                      <Skeleton key={index} className="h-12 w-full" />
+                    ))}
+                  </div>
+                ) : remindersQuery.isError ? (
+                  <QueryErrorState
+                    title="自定义提醒加载失败"
+                    description="暂时无法读取提醒规则，请稍后重试。"
+                    onRetry={() => void remindersQuery.refetch()}
+                  />
+                ) : (remindersQuery.data?.records.length ?? 0) === 0 ? (
                   <EmptyState
                     icon={Clock}
                     title="暂无自定义提醒"

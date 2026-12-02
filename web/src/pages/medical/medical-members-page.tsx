@@ -17,6 +17,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { DatePicker } from "@/components/shared/date-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -52,10 +53,11 @@ export function MedicalMembersPage() {
   const [editing, setEditing] = useState<MedicalMemberVO | null>(null)
   const [form, setForm] = useState<MedicalMemberPayload>(defaultForm)
 
-  const { data: members = [], isLoading } = useQuery({
+  const membersQuery = useQuery({
     queryKey: ["medical", "members"],
     queryFn: listMedicalMembers,
   })
+  const { data: members = [], isLoading } = membersQuery
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -125,6 +127,10 @@ export function MedicalMembersPage() {
         }
       />
 
+      {membersQuery.isError && (
+        <QueryErrorState compact title="健康档案加载失败" onRetry={() => void membersQuery.refetch()} />
+      )}
+
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -139,6 +145,10 @@ export function MedicalMembersPage() {
             </Card>
           ))}
         </div>
+      ) : membersQuery.isError && !membersQuery.data ? (
+        <Card>
+          <QueryErrorState title="健康档案加载失败" onRetry={() => void membersQuery.refetch()} />
+        </Card>
       ) : members.length === 0 ? (
         <Card>
           <EmptyState

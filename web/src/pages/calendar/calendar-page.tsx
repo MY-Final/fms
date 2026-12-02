@@ -41,6 +41,7 @@ import { Switch } from "@/components/ui/switch"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { CalendarItemDialog, type CalendarItemPrefill } from "@/pages/calendar/calendar-item-dialog"
 import { useAuth } from "@/lib/auth"
 import { priorityTone } from "@/lib/badges"
@@ -344,6 +345,17 @@ export function CalendarPage() {
         }
       />
 
+      {(itemsQuery.isError || (showEvents && timelineQuery.isError)) && (
+        <QueryErrorState
+          compact
+          title={itemsQuery.isError ? "日程加载失败" : "业务事件加载失败"}
+          onRetry={() => {
+            if (itemsQuery.isError) void itemsQuery.refetch()
+            if (showEvents && timelineQuery.isError) void timelineQuery.refetch()
+          }}
+        />
+      )}
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="min-w-0 gap-0 overflow-hidden py-0">
           <div className="border-b border-border">
@@ -633,6 +645,15 @@ export function CalendarPage() {
                   <Skeleton key={index} className="h-14 w-full rounded-lg" />
                 ))}
               </div>
+            ) : (itemsQuery.isError && !itemsQuery.data) || (showEvents && timelineQuery.isError && !timelineQuery.data) ? (
+              <QueryErrorState
+                title={itemsQuery.isError && !itemsQuery.data ? "日程加载失败" : "业务事件加载失败"}
+                description="暂时无法读取当天安排，请稍后重试。"
+                onRetry={() => {
+                  if (itemsQuery.isError && !itemsQuery.data) void itemsQuery.refetch()
+                  if (showEvents && timelineQuery.isError && !timelineQuery.data) void timelineQuery.refetch()
+                }}
+              />
             ) : selectedItems.length === 0 && selectedEvents.length === 0 ? (
               <EmptyState
                 icon={CalendarDays}

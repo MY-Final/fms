@@ -42,6 +42,7 @@ import { Field, FormGrid, FormSection } from "@/components/shared/form"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { InfoRow } from "@/components/shared/info"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { useAuth } from "@/lib/auth"
 import { permissionCodes } from "@/lib/constants"
 import { formatDateTime } from "@/lib/format"
@@ -251,6 +252,12 @@ export function SettingsPage() {
               <CardContent className="grid gap-3">
                 {sessionsQuery.isLoading ? (
                   <div className="text-[12px] text-muted-foreground">加载中…</div>
+                ) : sessionsQuery.isError ? (
+                  <QueryErrorState
+                    compact
+                    title="登录设备加载失败"
+                    onRetry={() => void sessionsQuery.refetch()}
+                  />
                 ) : sessions.length === 0 ? (
                   <div className="text-[12px] text-muted-foreground">暂无活跃会话</div>
                 ) : (
@@ -518,6 +525,20 @@ function MailSettings() {
     }
   }
 
+  if (mailQuery.isError) {
+    return (
+      <Card>
+        <CardContent>
+          <QueryErrorState
+            title="邮件配置加载失败"
+            description="暂时无法读取邮件服务配置，请稍后重试。"
+            onRetry={() => void mailQuery.refetch()}
+          />
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (!form) return <Card><CardContent className="py-8 text-center text-[12px] text-muted-foreground">加载中…</CardContent></Card>
 
   return (
@@ -638,7 +659,7 @@ function MailSettings() {
 
 function SyncConfigCard() {
   const queryClient = useQueryClient()
-  const { data: config, isLoading } = useQuery({
+  const { data: config, isLoading, isError, refetch } = useQuery({
     queryKey: ["system-sync-config"],
     queryFn: fetchSyncConfig,
   })
@@ -678,6 +699,20 @@ function SyncConfigCard() {
       toast.success(res.message || "站点连接成功")
     },
   })
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent>
+          <QueryErrorState
+            title="数据同步配置加载失败"
+            description="暂时无法读取站点连接配置，请稍后重试。"
+            onRetry={() => void refetch()}
+          />
+        </CardContent>
+      </Card>
+    )
+  }
 
   if (isLoading || !config) {
     return (

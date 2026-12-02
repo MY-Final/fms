@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { AppShell } from "@/components/layout/app-shell"
 import { SplashScreen } from "@/components/layout/splash"
 import { ConfirmProvider } from "@/components/shared/confirm-dialog"
+import { ErrorBoundary } from "@/components/shared/error-boundary"
 import { Toaster } from "@/components/ui/sonner"
 import { AuthProvider, useAuth } from "@/lib/auth"
 import { ThemeProvider } from "@/lib/theme"
@@ -91,73 +92,75 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AuthProvider>
-          <ConfirmProvider>
-            <Routes>
-              <Route
-                path="/login"
-                element={
-                  <GuestOnly>
-                    <LoginPage />
-                  </GuestOnly>
-                }
-              />
-              <Route
-                path="/register"
-                element={
-                  <GuestOnly>
-                    <RegisterPage />
-                  </GuestOnly>
-                }
-              />
-              <Route path="/invite/:code" element={<InvitePage />} />
-              <Route
-                path="/select-tenant"
-                element={
-                  <RequireSession>
-                    <SelectTenantPage />
-                  </RequireSession>
-                }
-              />
-              <Route
-                element={
-                  <RequireAuth>
-                    <AppShell />
-                  </RequireAuth>
-                }
-              >
-                <Route path="/" element={<Navigate to="/overview" replace />} />
-                <Route path="overview" element={<OverviewPage />} />
-                <Route path="assets" element={<AssetsPage />} />
-                <Route path="subscriptions" element={<SubscriptionsPage />} />
-                <Route path="notes" element={<NotesPage />} />
-                <Route path="calendar" element={<CalendarPage />} />
-                <Route path="tasks" element={<TasksPage />} />
-                <Route path="shopping" element={<ShoppingPage />} />
-                <Route path="bills" element={<BillsPage />} />
-                <Route path="notifications" element={<NotificationsPage />} />
-                <Route path="medical/visits" element={<MedicalVisitsPage />} />
-                <Route path="medical/body" element={<BodyMetricsPage />} />
-                <Route path="medical/members" element={<MedicalMembersPage />} />
-                <Route path="relay/recharges" element={<RelayPage />} />
-                <Route path="relay/dashboard" element={<BusinessDashboardPage />} />
-                <Route path="relay/revenues" element={<RevenuePage />} />
-                <Route path="relay/customers" element={<CustomersPage />} />
-                <Route path="relay/campaigns" element={<CampaignsPage />} />
-                <Route path="relay/checkins" element={<CheckinPage />} />
-                <Route path="relay/costs" element={<CostPage />} />
-                <Route path="members" element={<MembersPage />} />
-                <Route path="dictionaries" element={<DictionariesPage />} />
-                <Route path="logs" element={<LogsPage />} />
-                <Route path="recycle" element={<RecyclePage />} />
-                <Route path="settings" element={<SettingsPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Route>
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-            <Toaster />
-          </ConfirmProvider>
-        </AuthProvider>
-      </BrowserRouter>
+            <ConfirmProvider>
+              <ErrorBoundary>
+                <Routes>
+                  <Route
+                    path="/login"
+                    element={
+                      <GuestOnly>
+                        <LoginPage />
+                      </GuestOnly>
+                    }
+                  />
+                  <Route
+                    path="/register"
+                    element={
+                      <GuestOnly>
+                        <RegisterPage />
+                      </GuestOnly>
+                    }
+                  />
+                  <Route path="/invite/:code" element={<InvitePage />} />
+                  <Route
+                    path="/select-tenant"
+                    element={
+                      <RequireSession>
+                        <SelectTenantPage />
+                      </RequireSession>
+                    }
+                  />
+                  <Route
+                    element={
+                      <RequireAuth>
+                        <AppShell />
+                      </RequireAuth>
+                    }
+                  >
+                    <Route path="/" element={<Navigate to="/overview" replace />} />
+                    <Route path="overview" element={<OverviewPage />} />
+                    <Route path="assets" element={<AssetsPage />} />
+                    <Route path="subscriptions" element={<SubscriptionsPage />} />
+                    <Route path="notes" element={<NotesPage />} />
+                    <Route path="calendar" element={<CalendarPage />} />
+                    <Route path="tasks" element={<TasksPage />} />
+                    <Route path="shopping" element={<ShoppingPage />} />
+                    <Route path="bills" element={<BillsPage />} />
+                    <Route path="notifications" element={<NotificationsPage />} />
+                    <Route path="medical/visits" element={<MedicalVisitsPage />} />
+                    <Route path="medical/body" element={<BodyMetricsPage />} />
+                    <Route path="medical/members" element={<MedicalMembersPage />} />
+                    <Route path="relay/recharges" element={<RelayPage />} />
+                    <Route path="relay/dashboard" element={<BusinessDashboardPage />} />
+                    <Route path="relay/revenues" element={<RevenuePage />} />
+                    <Route path="relay/customers" element={<CustomersPage />} />
+                    <Route path="relay/campaigns" element={<CampaignsPage />} />
+                    <Route path="relay/checkins" element={<CheckinPage />} />
+                    <Route path="relay/costs" element={<CostPage />} />
+                    <Route path="members" element={<MembersPage />} />
+                    <Route path="dictionaries" element={<DictionariesPage />} />
+                    <Route path="logs" element={<LogsPage />} />
+                    <Route path="recycle" element={<RecyclePage />} />
+                    <Route path="settings" element={<SettingsPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Route>
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </ErrorBoundary>
+              <Toaster />
+            </ConfirmProvider>
+          </AuthProvider>
+        </BrowserRouter>
       </QueryClientProvider>
     </ThemeProvider>
   )

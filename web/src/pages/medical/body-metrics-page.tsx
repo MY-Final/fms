@@ -26,6 +26,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { DatePicker } from "@/components/shared/date-picker"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -49,10 +50,11 @@ export function BodyMetricsPage() {
   const canEdit = hasPermission("medical:body:edit")
   const canDelete = hasPermission("medical:body:delete")
 
-  const { data: members = [], isLoading: membersLoading } = useQuery({
+  const membersQuery = useQuery({
     queryKey: ["medical", "members"],
     queryFn: listMedicalMembers,
   })
+  const { data: members = [], isLoading: membersLoading } = membersQuery
 
   const [memberId, setMemberId] = useState("")
   useEffect(() => {
@@ -61,11 +63,12 @@ export function BodyMetricsPage() {
     }
   }, [memberId, members])
 
-  const { data: overview, isLoading } = useQuery({
+  const overviewQuery = useQuery({
     queryKey: ["medical", "body", memberId],
     queryFn: () => getMedicalBodyOverview(memberId),
     enabled: Boolean(memberId),
   })
+  const { data: overview, isLoading } = overviewQuery
 
   const [logOpen, setLogOpen] = useState(false)
   const [logForm, setLogForm] = useState<Omit<MedicalBodyLogPayload, "memberId">>({
@@ -175,6 +178,21 @@ export function BodyMetricsPage() {
         : `还差 ${Number(overview.toTarget).toFixed(2)} kg`
       : "未设目标"
 
+  if (membersQuery.isError && !membersQuery.data) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="身材管理" description="记录体重、体脂与腰围变化，追踪减重目标进度。" />
+        <Card>
+          <QueryErrorState
+            title="健康档案成员加载失败"
+            description="无法读取成员列表，请稍后重试。"
+            onRetry={() => void membersQuery.refetch()}
+          />
+        </Card>
+      </div>
+    )
+  }
+
   if (!membersLoading && members.length === 0) {
     return (
       <div className="space-y-6">
@@ -226,6 +244,17 @@ export function BodyMetricsPage() {
           </div>
         }
       />
+
+      {(membersQuery.isError || overviewQuery.isError) && (
+        <QueryErrorState
+          compact
+          title={membersQuery.isError ? "健康档案成员加载失败" : "身材数据加载失败"}
+          onRetry={() => {
+            if (membersQuery.isError) void membersQuery.refetch()
+            if (overviewQuery.isError) void overviewQuery.refetch()
+          }}
+        />
+      )}
 
       <SummaryStrip
         loading={isLoading}
@@ -282,7 +311,13 @@ export function BodyMetricsPage() {
           <CardTitle className="text-sm font-medium">体重变化趋势</CardTitle>
         </CardHeader>
         <CardContent>
-          {chartData.length === 0 ? (
+          {overviewQuery.isError && !overviewQuery.data ? (
+            <QueryErrorState
+              title="身材数据加载失败"
+              description="暂时无法读取体重与体脂记录，请稍后重试。"
+              onRetry={() => void overviewQuery.refetch()}
+            />
+          ) : chartData.length === 0 ? (
             <EmptyState
               icon={Ruler}
               title="还没有体重打卡记录"

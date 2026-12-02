@@ -41,6 +41,7 @@ import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-r
 import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { Badge } from "@/components/ui/badge"
@@ -292,6 +293,14 @@ export function CheckinPage() {
           ) : undefined
         }
       />
+
+      {(statsQuery.isError || analyticsQuery.isError || (tab === "leaderboard" ? leaderboardQuery.isError : listQuery.isError)) && (
+        <QueryErrorState
+          compact
+          title={statsQuery.isError ? "签到统计加载失败" : "签到数据加载失败"}
+          onRetry={refresh}
+        />
+      )}
 
       {statsQuery.isLoading ? (
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -563,6 +572,8 @@ export function CheckinPage() {
         {tab === "leaderboard" ? (
           leaderboardQuery.isLoading ? (
             <TableRowSkeleton rows={6} columns={7} />
+          ) : leaderboardQuery.isError && !leaderboardQuery.data ? (
+            <QueryErrorState title="签到排行加载失败" onRetry={() => void leaderboardQuery.refetch()} />
           ) : (leaderboardQuery.data ?? []).length === 0 ? (
             <EmptyState
               icon={Trophy}
@@ -635,6 +646,8 @@ export function CheckinPage() {
           )
         ) : listQuery.isLoading ? (
           <TableRowSkeleton rows={6} columns={6} />
+        ) : listQuery.isError && !listQuery.data ? (
+          <QueryErrorState title="签到列表加载失败" onRetry={() => void listQuery.refetch()} />
         ) : records.length === 0 ? (
           <EmptyState
             icon={Gift}

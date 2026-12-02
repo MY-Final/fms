@@ -39,6 +39,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { TablePagination } from "@/components/shared/table-pagination"
@@ -206,6 +207,14 @@ export function NotesPage() {
         }
       />
 
+      {notesQuery.isError && (
+        <QueryErrorState
+          compact
+          title="笔记列表加载失败"
+          onRetry={() => void notesQuery.refetch()}
+        />
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           value={keyword}
@@ -246,6 +255,14 @@ export function NotesPage() {
 
       {notesQuery.isLoading ? (
         <NoteCardSkeleton count={6} />
+      ) : notesQuery.isError && !notesQuery.data ? (
+        <Card>
+          <QueryErrorState
+            title="笔记列表加载失败"
+            description="暂时无法读取笔记记录，请稍后重试。"
+            onRetry={() => void notesQuery.refetch()}
+          />
+        </Card>
       ) : notes.length === 0 ? (
         <Card>
           <EmptyState

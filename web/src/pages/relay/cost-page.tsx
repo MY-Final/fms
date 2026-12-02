@@ -35,6 +35,7 @@ import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-r
 import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { Badge } from "@/components/ui/badge"
@@ -260,6 +261,17 @@ export function CostPage() {
           ) : undefined
         }
       />
+
+      {(listQuery.isError || statsQuery.isError) && (
+        <QueryErrorState
+          compact
+          title={listQuery.isError ? "成本列表加载失败" : "成本统计加载失败"}
+          onRetry={() => {
+            if (listQuery.isError) void listQuery.refetch()
+            if (statsQuery.isError) void statsQuery.refetch()
+          }}
+        />
+      )}
 
       {statsQuery.isLoading ? (
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -491,6 +503,12 @@ export function CostPage() {
 
         {listQuery.isLoading ? (
           <TableRowSkeleton rows={6} columns={7} />
+        ) : listQuery.isError && !listQuery.data ? (
+          <QueryErrorState
+            title="成本列表加载失败"
+            description="暂时无法读取运营成本记录，请稍后重试。"
+            onRetry={() => void listQuery.refetch()}
+          />
         ) : records.length === 0 ? (
           <EmptyState
             icon={Server}

@@ -72,7 +72,7 @@ instance.interceptors.response.use(
     } else if (status === 403) {
       toast.error(body?.message ?? "没有操作权限")
     } else if (!error.response) {
-      toast.error("连不上后端服务，请确认 8080 端口已启动")
+      toast.error("连不上服务，请检查网络或稍后重试")
     } else if (body?.message) {
       toast.error(body.message)
     } else {

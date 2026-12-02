@@ -33,6 +33,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { createPresetDateRange, DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { TablePagination } from "@/components/shared/table-pagination"
@@ -165,6 +166,14 @@ export function LogsPage() {
         }
       />
 
+      {(tab === "operations" ? operationsQuery.isError : loginsQuery.isError) && (
+        <QueryErrorState
+          compact
+          title={tab === "operations" ? "操作日志加载失败" : "登录日志加载失败"}
+          onRetry={() => void (tab === "operations" ? operationsQuery : loginsQuery).refetch()}
+        />
+      )}
+
       <Card className="gap-0 py-0">
         <Tabs value={tab} onValueChange={setTab} className="gap-0">
           <div className="flex flex-col gap-3 border-b border-border p-4">
@@ -253,6 +262,8 @@ export function LogsPage() {
 
               {operationsQuery.isLoading ? (
                 <SkeletonRows />
+              ) : operationsQuery.isError && !operationsQuery.data ? (
+                <QueryErrorState title="操作日志加载失败" onRetry={() => void operationsQuery.refetch()} />
               ) : operations.length === 0 ? (
                 <EmptyState icon={FileClock} title="没有操作日志" description="新增、修改、删除等写操作会记录在这里。" />
               ) : (
@@ -359,6 +370,8 @@ export function LogsPage() {
 
               {loginsQuery.isLoading ? (
                 <SkeletonRows />
+              ) : loginsQuery.isError && !loginsQuery.data ? (
+                <QueryErrorState title="登录日志加载失败" onRetry={() => void loginsQuery.refetch()} />
               ) : logins.length === 0 ? (
                 <EmptyState icon={LogIn} title="没有登录日志" description="登录成功与失败都会记录，含租户切换。" />
               ) : (

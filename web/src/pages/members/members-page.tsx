@@ -70,6 +70,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SummaryStrip } from "@/components/shared/summary-strip"
 import { RoleDialog } from "@/pages/members/role-dialog"
 import { useAuth } from "@/lib/auth"
@@ -222,6 +223,18 @@ export function MembersPage() {
         }
       />
 
+      {(membersQuery.isError || rolesQuery.isError || invitesQuery.isError) && (
+        <QueryErrorState
+          compact
+          title={membersQuery.isError ? "成员列表加载失败" : rolesQuery.isError ? "角色列表加载失败" : "邀请列表加载失败"}
+          onRetry={() => {
+            if (membersQuery.isError) void membersQuery.refetch()
+            if (rolesQuery.isError) void rolesQuery.refetch()
+            if (invitesQuery.isError) void invitesQuery.refetch()
+          }}
+        />
+      )}
+
       <SummaryStrip
         items={[
           { label: "成员", value: members.length, hint: "当前空间账号数", icon: Users },
@@ -250,6 +263,8 @@ export function MembersPage() {
           <TabsContent value="members" className="m-0">
             {membersQuery.isLoading ? (
               <LoadingRows />
+            ) : membersQuery.isError && !membersQuery.data ? (
+              <QueryErrorState title="成员列表加载失败" onRetry={() => void membersQuery.refetch()} />
             ) : members.length === 0 ? (
               <EmptyState icon={Users} title="还没有成员" description="添加账号加入当前空间。" />
             ) : (
@@ -347,6 +362,8 @@ export function MembersPage() {
           <TabsContent value="roles" className="m-0">
             {rolesQuery.isLoading ? (
               <LoadingRows />
+            ) : rolesQuery.isError && !rolesQuery.data ? (
+              <QueryErrorState title="角色列表加载失败" onRetry={() => void rolesQuery.refetch()} />
             ) : roles.length === 0 ? (
               <EmptyState icon={Shield} title="还没有角色" description="内置角色应该在租户初始化时自动创建。" />
             ) : (
@@ -401,6 +418,8 @@ export function MembersPage() {
           <TabsContent value="invites" className="m-0">
             {invitesQuery.isLoading ? (
               <LoadingRows />
+            ) : invitesQuery.isError && !invitesQuery.data ? (
+              <QueryErrorState title="邀请列表加载失败" onRetry={() => void invitesQuery.refetch()} />
             ) : invites.length === 0 ? (
               <EmptyState
                 icon={Link2}

@@ -42,6 +42,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ImportDialog } from "@/components/shared/import-dialog"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { SearchInput } from "@/components/shared/search-input"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { dateRangeFromUrl } from "@/lib/date-range"
@@ -230,6 +231,14 @@ export function BillsPage() {
         ]}
       />
 
+      {billsQuery.isError && (
+        <QueryErrorState
+          compact
+          title="账单列表加载失败"
+          onRetry={() => void billsQuery.refetch()}
+        />
+      )}
+
       <Card className="gap-0 py-0">
         <Tabs value={tab} onValueChange={setTab} className="gap-0">
           <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -307,6 +316,12 @@ export function BillsPage() {
           <TabsContent value="items" className="m-0">
             {billsQuery.isLoading ? (
               <TableRowSkeleton rows={5} columns={6} />
+            ) : billsQuery.isError && !billsQuery.data ? (
+              <QueryErrorState
+                title="账单列表加载失败"
+                description="暂时无法读取账单记录，请稍后重试。"
+                onRetry={() => void billsQuery.refetch()}
+              />
             ) : bills.length === 0 ? (
               <EmptyState
                 icon={Wallet}

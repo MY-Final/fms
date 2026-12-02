@@ -17,6 +17,7 @@ import { deleteSiteRevenue, fetchRelayCampaigns, fetchSiteRevenuePage, fetchSite
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { MobileCard, MobileList } from "@/components/shared/mobile-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
@@ -239,6 +240,19 @@ export function RevenuePage() {
         loading={analyticsQuery.isLoading}
       />
 
+      {(listQuery.isError || statsQuery.isError || analyticsQuery.isError || campaignsQuery.isError) && (
+        <QueryErrorState
+          compact
+          title={listQuery.isError ? "收入列表加载失败" : "收入数据加载失败"}
+          onRetry={() => {
+            if (listQuery.isError) void listQuery.refetch()
+            if (statsQuery.isError) void statsQuery.refetch()
+            if (analyticsQuery.isError) void analyticsQuery.refetch()
+            if (campaignsQuery.isError) void campaignsQuery.refetch()
+          }}
+        />
+      )}
+
       <Card className="gap-0 py-0">
         <div className="flex flex-col gap-3 border-b border-border p-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -385,6 +399,12 @@ export function RevenuePage() {
 
         {listQuery.isLoading ? (
           <TableRowSkeleton rows={6} columns={7} />
+        ) : listQuery.isError ? (
+          <QueryErrorState
+            title="收入列表加载失败"
+            description="暂时无法读取收入记录，请稍后重试。"
+            onRetry={() => void listQuery.refetch()}
+          />
         ) : records.length === 0 ? (
           <EmptyState
             icon={CircleDollarSign}
