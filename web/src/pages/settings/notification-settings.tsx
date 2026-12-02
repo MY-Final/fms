@@ -10,6 +10,7 @@ import {
   updateNotificationConfig,
 } from "@/api/notification"
 import { Field } from "@/components/shared/form"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -215,24 +217,14 @@ export function NotificationSettings() {
     }
   }
 
-  const handleToggleRule = async (eventType: string, channel: string, checked: boolean) => {
-    if (!config) return
-    const prev = rules
-    const nextRules = {
-      ...rules,
+  const handleToggleRule = (eventType: string, channel: string, checked: boolean) => {
+    setRules((prev) => ({
+      ...prev,
       [eventType]: {
-        ...(rules[eventType] ?? {}),
+        ...(prev[eventType] ?? {}),
         [channel]: checked,
       },
-    }
-    setRules(nextRules)
-    try {
-      await updateNotificationConfig(buildPayload(config, emptySecrets, nextRules))
-      toast.success("事件规则已更新")
-      void queryClient.invalidateQueries({ queryKey: ["notification-config"] })
-    } catch {
-      setRules(prev)
-    }
+    }))
   }
 
   const handleTestChannel = async (channel: NotificationChannelCode, label: string) => {
@@ -258,15 +250,39 @@ export function NotificationSettings() {
     }
   }
 
-  if (!config) {
+  if (query.isLoading) {
     return (
-      <Card>
-        <CardContent className="py-8 text-center text-[12px] text-muted-foreground">
-          加载中…
-        </CardContent>
-      </Card>
+      <div className="grid gap-4" aria-label="通知配置加载中">
+        <div className="grid gap-4 md:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Card key={index}>
+              <CardHeader>
+                <Skeleton className="h-5 w-32" />
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-5 w-40" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-64 w-full" />
+          </CardContent>
+        </Card>
+      </div>
     )
   }
+
+  if (query.isError) {
+    return <QueryErrorState onRetry={() => void query.refetch()} />
+  }
+
+  if (!config) return null
 
   return (
     <div className="grid gap-4">
@@ -605,6 +621,7 @@ export function NotificationSettings() {
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
+          <p className="text-[12px] text-muted-foreground">规则变更需点击“保存配置”后生效。</p>
           <div className="overflow-x-auto rounded-lg border border-border">
             <Table>
               <TableHeader>
@@ -629,8 +646,9 @@ export function NotificationSettings() {
                         <div className="flex justify-center">
                           <Switch
                             checked={rules[rule.eventType]?.[col.key] ?? false}
+                            disabled={saving}
                             onCheckedChange={(checked) =>
-                              void handleToggleRule(rule.eventType, col.key, checked)
+                              handleToggleRule(rule.eventType, col.key, checked)
                             }
                           />
                         </div>

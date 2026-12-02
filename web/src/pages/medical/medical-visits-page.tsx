@@ -27,6 +27,7 @@ import { DatePicker } from "@/components/shared/date-picker"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { ImportDialog } from "@/components/shared/import-dialog"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
@@ -110,17 +111,17 @@ export function MedicalVisitsPage() {
     reimbursable: true,
   })
 
-  const { data: members = [] } = useQuery({
+  const { data: members = [], isError: membersError, refetch: refetchMembers } = useQuery({
     queryKey: ["medical", "members"],
     queryFn: listMedicalMembers,
   })
 
-  const { data: stats, isLoading: statsLoading } = useQuery({
+  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ["medical", "visits", "stats"],
     queryFn: getMedicalVisitStats,
   })
 
-  const { data: pageData, isLoading } = useQuery({
+  const { data: pageData, isLoading, isError, refetch } = useQuery({
     queryKey: ["medical", "visits", { current, keyword, memberId, reimburseStatus, from: dateRange.from, to: dateRange.to }],
     queryFn: () =>
       pageMedicalVisits({
@@ -134,7 +135,7 @@ export function MedicalVisitsPage() {
       }),
   })
 
-  const { data: expenses = [] } = useQuery({
+  const { data: expenses = [], isError: expensesError, refetch: refetchExpenses } = useQuery({
     queryKey: ["medical", "expenses", detailVisit?.id],
     queryFn: () => listMedicalExpenses({ visitId: detailVisit!.id }),
     enabled: Boolean(detailVisit),
@@ -235,6 +236,15 @@ export function MedicalVisitsPage() {
     if (ok) deleteMutation.mutate(v.id)
   }
 
+  const handleDeleteExpense = async (itemName: string, id: string) => {
+    const ok = await confirm({
+      title: `删除消费明细「${itemName}」？`,
+      description: "记录会移入回收站，可在回收站恢复。",
+      destructive: true,
+    })
+    if (ok) delExpenseMutation.mutate(id)
+  }
+
   const records = pageData?.records ?? []
 
   return (
@@ -301,6 +311,18 @@ export function MedicalVisitsPage() {
         ]}
       />
 
+      {(isError || statsError || membersError) && (
+        <QueryErrorState
+          compact
+          title={isError ? "就诊记录加载失败" : "部分医疗数据加载失败"}
+          onRetry={() => {
+            if (isError) void refetch()
+            if (statsError) void refetchStats()
+            if (membersError) void refetchMembers()
+          }}
+        />
+      )}
+
       <Card className="p-4">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <SearchInput
@@ -361,6 +383,12 @@ export function MedicalVisitsPage() {
 
         {isLoading ? (
           <div className="py-10 text-center text-sm text-muted-foreground">加载中...</div>
+        ) : isError ? (
+          <QueryErrorState
+            title="就诊记录加载失败"
+            description="暂时无法读取就诊记录，请稍后重试。"
+            onRetry={() => void refetch()}
+          />
         ) : records.length === 0 ? (
           <EmptyState
             icon={Stethoscope}
@@ -847,7 +875,13 @@ export function MedicalVisitsPage() {
               </div>
             )}
 
-            {expenses.length === 0 ? (
+            {expensesError ? (
+              <QueryErrorState
+                compact
+                title="消费明细加载失败"
+                onRetry={() => void refetchExpenses()}
+              />
+            ) : expenses.length === 0 ? (
               <div className="py-6 text-center text-xs text-muted-foreground">暂无消费明细</div>
             ) : (
               <div className="divide-y divide-border rounded-lg border border-border">
@@ -871,7 +905,8 @@ export function MedicalVisitsPage() {
                           variant="ghost"
                           size="icon"
                           className="size-6 text-destructive"
-                          onClick={() => delExpenseMutation.mutate(item.id)}
+                          aria-label={`删除消费明细 ${item.itemName}`}
+                          onClick={() => void handleDeleteExpense(item.itemName, item.id)}
                         >
                           <Trash2 className="size-3" />
                         </Button>

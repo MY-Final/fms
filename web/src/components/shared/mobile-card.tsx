@@ -67,9 +67,21 @@ export function MobileCard({
     <div
       role="button"
       tabIndex={0}
-      onClick={onClick}
+      onClick={(event) => {
+        const interactive =
+          event.target instanceof Element
+            ? event.target.closest(
+                'button, a, input, select, textarea, [role="button"], [role="checkbox"], [role="switch"]',
+              )
+            : null
+        if (interactive && interactive !== event.currentTarget) return
+        onClick()
+      }}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
+        if (
+          event.target === event.currentTarget &&
+          (event.key === "Enter" || event.key === " ")
+        ) {
           event.preventDefault()
           onClick()
         }
