@@ -40,6 +40,7 @@ import {
   type DateRangeValue,
 } from "@/components/shared/date-range-picker"
 import { PageHeader } from "@/components/shared/page-header"
+import { QueryErrorState } from "@/components/shared/query-error-state"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -47,6 +48,24 @@ import { useAuth } from "@/lib/auth"
 import { permissionCodes, revenueSourceLabels } from "@/lib/constants"
 import { formatDate, formatMoney } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import type { PageResult } from "@/types/api"
+
+async function fetchAllPages<T, Q extends { current: number; size: number }>(
+  fetchPage: (query: Q) => Promise<PageResult<T>>,
+  query: Omit<Q, "current" | "size">,
+): Promise<PageResult<T>> {
+  const first = await fetchPage({ ...query, current: 1, size: 200 } as Q)
+  if (first.pages <= 1) return first
+  const rest = await Promise.all(
+    Array.from({ length: first.pages - 1 }, (_, i) =>
+      fetchPage({ ...query, current: i + 2, size: 200 } as Q),
+    ),
+  )
+  return {
+    ...first,
+    records: [first, ...rest].flatMap((page) => page.records),
+  }
+}
 
 function MoneyValue({
   value,
@@ -107,7 +126,7 @@ export function BusinessDashboardPage() {
   })
   const rechargeListQ = useQuery({
     queryKey: ["relay-analytics"],
-    queryFn: () => fetchRelayRechargePage({ current: 1, size: 200 }),
+    queryFn: () => fetchAllPages(fetchRelayRechargePage, {}),
     enabled: canRecharge,
     staleTime: 60_000,
   })
@@ -119,19 +138,7 @@ export function BusinessDashboardPage() {
   })
   const revenueListQ = useQuery({
     queryKey: ["relay-revenue-analytics"],
-    queryFn: async () => {
-      const first = await fetchSiteRevenuePage({ current: 1, size: 200 })
-      if (first.pages <= 1) return first
-      const rest = await Promise.all(
-        Array.from({ length: first.pages - 1 }, (_, i) =>
-          fetchSiteRevenuePage({ current: i + 2, size: 200 }),
-        ),
-      )
-      return {
-        ...first,
-        records: [first, ...rest].flatMap((p) => p.records),
-      }
-    },
+    queryFn: () => fetchAllPages(fetchSiteRevenuePage, {}),
     enabled: canRevenue,
     staleTime: 60_000,
   })
@@ -143,7 +150,7 @@ export function BusinessDashboardPage() {
   })
   const costListQ = useQuery({
     queryKey: ["relay-cost-analytics"],
-    queryFn: () => fetchSiteCostPage({ current: 1, size: 200 }),
+    queryFn: () => fetchAllPages(fetchSiteCostPage, {}),
     enabled: canCost,
     staleTime: 60_000,
   })
@@ -163,9 +170,7 @@ export function BusinessDashboardPage() {
   const checkinRangeQ = useQuery({
     queryKey: ["relay-checkin-range", dateRange.from, dateRange.to],
     queryFn: () =>
-      fetchSiteCheckinPage({
-        current: 1,
-        size: 200,
+      fetchAllPages(fetchSiteCheckinPage, {
         fromDate: dateRange.from || undefined,
         toDate: dateRange.to || undefined,
       }),
@@ -223,8 +228,7 @@ export function BusinessDashboardPage() {
     let recharge = 0
     for (const item of recharges) {
       if (item.status !== "PAID") continue
-      const dt = item.settledTime ?? item.paidTime
-      if (inRange(dt)) {
+      if (inRange(item.paidTime)) {
         recharge += Number(item.amount) || 0
       }
     }
@@ -492,16 +496,24 @@ export function BusinessDashboardPage() {
   const syncMutation = useMutation({
     mutationFn: syncRelayAll,
     onSuccess: (res) => {
+      const repaired = res.revenue.repaired > 0 ? `，修复 ${res.revenue.repaired} 条` : ""
       toast.success(
-        `同步完成：收入新增 ${res.revenue.inserted} 条，签到汇总 ${res.checkin.daysSynced} 天`
+        `同步完成：收入新增 ${res.revenue.inserted} 条${repaired}，签到汇总 ${res.checkin.daysSynced} 天`
       )
-      queryClient.invalidateQueries({ queryKey: ["relay-stats"] })
-      queryClient.invalidateQueries({ queryKey: ["site-revenue-stats"] })
-      queryClient.invalidateQueries({ queryKey: ["site-cost-stats"] })
-      queryClient.invalidateQueries({ queryKey: ["site-checkin-stats"] })
-      queryClient.invalidateQueries({ queryKey: ["biz-dashboard-revenues"] })
-      queryClient.invalidateQueries({ queryKey: ["biz-dashboard-recharges"] })
-      queryClient.invalidateQueries({ queryKey: ["biz-dashboard-costs"] })
+      for (const queryKey of [
+        "relay-stats",
+        "relay-analytics",
+        "relay-revenue-stats",
+        "relay-revenue-analytics",
+        "relay-cost-stats",
+        "relay-cost-analytics",
+        "relay-checkin-stats",
+        "relay-checkin-range",
+        "relay-profit",
+        "relay-inventory",
+      ]) {
+        queryClient.invalidateQueries({ queryKey: [queryKey] })
+      }
     },
   })
 
@@ -526,6 +538,24 @@ export function BusinessDashboardPage() {
           </div>
         }
       />
+
+      {(profitQuery.isError ||
+        rechargeStatsQ.isError ||
+        rechargeListQ.isError ||
+        revenueStatsQ.isError ||
+        revenueListQ.isError ||
+        costStatsQ.isError ||
+        costListQ.isError ||
+        checkinStatsQ.isError ||
+        checkinRangeQ.isError ||
+        inventoryQ.isError) && (
+        <QueryErrorState
+          compact
+          title="部分经营数据加载失败"
+          description="当前卡片可能不完整，请重试刷新数据。"
+          onRetry={() => void queryClient.invalidateQueries()}
+        />
+      )}
 
       {statsLoading ? (
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
