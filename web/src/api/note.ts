@@ -13,4 +13,7 @@ export const updateNote = (
   payload: { title: string; content: string; pinned?: boolean },
 ) => api.put<void>(`/notes/${id}`, payload)
 
+export const setNotePinned = (id: string, pinned: boolean) =>
+  api.patch<void>(`/notes/${id}/pin`, { pinned })
+
 export const deleteNote = (id: string) => api.delete<void>(`/notes/${id}`)

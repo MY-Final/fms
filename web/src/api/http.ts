@@ -88,5 +88,7 @@ export const api = {
     instance.post<unknown, T>(url, data, config),
   put: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
     instance.put<unknown, T>(url, data, config),
+  patch: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    instance.patch<unknown, T>(url, data, config),
   delete: <T>(url: string, config?: AxiosRequestConfig) => instance.delete<unknown, T>(url, config),
 }

@@ -24,6 +24,7 @@ func (h *Handler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.GET("/export", query, h.Export)
 	group.POST("", cauth.RequirePermission(h.db, "note:item:add"), h.Create)
 	group.PUT("/:id", cauth.RequirePermission(h.db, "note:item:edit"), h.Update)
+	group.PATCH("/:id/pin", cauth.RequirePermission(h.db, "note:item:edit"), h.Pin)
 	group.DELETE("/:id", cauth.RequirePermission(h.db, "note:item:delete"), h.Delete)
 }
 
@@ -100,6 +101,26 @@ func (h *Handler) Update(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Update(c.Request.Context(), id, dto, cauth.SessionFrom(c)); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
+type PinDTO struct {
+	Pinned bool `json:"pinned"`
+}
+
+func (h *Handler) Pin(c *gin.Context) {
+	id, ok := web.ParsePathID(c, "id")
+	if !ok {
+		return
+	}
+	var dto PinDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if err := h.svc.SetPinned(c.Request.Context(), id, dto.Pinned, cauth.SessionFrom(c)); err != nil {
 		api.Fail(c, err)
 		return
 	}

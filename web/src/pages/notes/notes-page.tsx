@@ -6,7 +6,7 @@ import { Columns2, Eye, MoreHorizontal, NotebookPen, Pencil, Pin, Plus, Trash2 }
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
-import { createNote, deleteNote, fetchNotes, updateNote } from "@/api/note"
+import { createNote, deleteNote, fetchNotes, setNotePinned, updateNote } from "@/api/note"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -134,14 +134,9 @@ export function NotesPage() {
   })
 
   const togglePinMutation = useMutation({
-    mutationFn: (note: NoteItemVO) =>
-      updateNote(note.id, {
-        title: note.title,
-        content: note.content ?? "",
-        pinned: !note.pinned,
-      }),
-    onSuccess: (_data, note) => {
-      toast.success(note.pinned ? "已取消置顶" : "已置顶笔记")
+    mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) => setNotePinned(id, pinned),
+    onSuccess: (_data, { pinned }) => {
+      toast.success(pinned ? "已置顶笔记" : "已取消置顶")
       refresh()
     },
   })
@@ -180,6 +175,8 @@ export function NotesPage() {
       }
       setDialogOpen(false)
       refresh()
+    } catch {
+      // http 已提示，保留弹窗让用户重试
     } finally {
       setSubmitting(false)
     }
@@ -188,7 +185,7 @@ export function NotesPage() {
   const handleDelete = async (note: NoteItemVO) => {
     const ok = await confirm({
       title: `删除笔记「${note.title}」？`,
-      description: "笔记会逻辑删除，无法恢复。",
+      description: "笔记会移入回收站，可在回收站恢复。",
       confirmText: "删除笔记",
     })
     if (ok) deleteMutation.mutate(note.id)
@@ -300,7 +297,7 @@ export function NotesPage() {
                       aria-label={note.pinned ? "取消置顶" : "置顶笔记"}
                       onClick={(event) => {
                         event.stopPropagation()
-                        togglePinMutation.mutate(note)
+                        togglePinMutation.mutate({ id: note.id, pinned: !note.pinned })
                       }}
                     >
                       <Pin className={note.pinned ? "size-3.5 fill-primary" : "size-3.5"} />

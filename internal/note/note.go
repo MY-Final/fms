@@ -117,6 +117,18 @@ func (s *Service) Update(ctx context.Context, id int64, dto UpdateDTO, session *
 	}).Error
 }
 
+// SetPinned 只更新置顶状态，避免用整篇笔记覆盖并发编辑。
+func (s *Service) SetPinned(ctx context.Context, id int64, pinned bool, session *cauth.Session) error {
+	if _, err := s.requireItem(ctx, id, session); err != nil {
+		return err
+	}
+	value := int8(0)
+	if pinned {
+		value = 1
+	}
+	return s.db.WithContext(ctx).Model(&model.NoteItem{}).Where("id = ?", id).Update("pinned", value).Error
+}
+
 func (s *Service) Delete(ctx context.Context, id int64, session *cauth.Session) error {
 	if _, err := s.requireItem(ctx, id, session); err != nil {
 		return err
