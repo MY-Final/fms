@@ -27,6 +27,7 @@ export function TablePagination({
   if (total === 0) return null
   const start = (current - 1) * size + 1
   const end = Math.min(total, current * size)
+  const sizeOptions = Array.from(new Set([10, 20, 50, 100, 200, size])).sort((a, b) => a - b)
 
   return (
     <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -40,7 +41,7 @@ export function TablePagination({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {[10, 20, 50, 100, 200].map((value) => (
+              {sizeOptions.map((value) => (
                 <SelectItem key={value} value={String(value)}>
                   {value} 条/页
                 </SelectItem>
