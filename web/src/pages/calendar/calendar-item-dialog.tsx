@@ -158,6 +158,8 @@ export function CalendarItemDialog({
       }
       onOpenChange(false)
       onSaved()
+    } catch {
+      // http 已提示，保留弹窗让用户重试
     } finally {
       setSubmitting(false)
     }

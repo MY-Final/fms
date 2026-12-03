@@ -133,9 +133,9 @@ export function RecyclePage() {
     },
   })
 
-  const handleRestore = async (items: RecycleItemRef[]) => {
+  const handleRestore = (items: RecycleItemRef[]) => {
     if (items.length === 0) return
-    await restoreMutation.mutateAsync(items)
+    restoreMutation.mutate(items)
   }
 
   const handlePurge = async (items: RecycleItemRef[], label?: string) => {
@@ -150,7 +150,7 @@ export function RecyclePage() {
       confirmText: "彻底删除",
     })
     if (!ok) return
-    await purgeMutation.mutateAsync(items)
+    purgeMutation.mutate(items)
   }
 
   const modules = modulesQuery.data ?? []

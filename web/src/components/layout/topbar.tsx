@@ -86,6 +86,7 @@ export function Topbar() {
     queryKey: ["inbox", "topbar-recent"],
     queryFn: () => fetchInbox({ current: 1, size: 5, status: "all" }),
     enabled: canInbox && inboxMenuOpen,
+    refetchInterval: 30_000,
   })
 
   const handleSelectInbox = async (item: InboxItemVO) => {

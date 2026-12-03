@@ -176,6 +176,7 @@ export function NotificationsPage() {
         fromDate: inboxRange.from || undefined,
         toDate: inboxRange.to || undefined,
       }),
+    refetchInterval: 30_000,
   })
 
   const remindersQuery = useQuery({
@@ -187,6 +188,7 @@ export function NotificationsPage() {
         keyword: remKeyword || undefined,
       }),
     enabled: canReminderQuery,
+    refetchInterval: 30_000,
   })
 
   const invalidateAll = () => {
@@ -231,7 +233,11 @@ export function NotificationsPage() {
 
   const handleOpenInboxItem = async (item: InboxItemVO) => {
     if (!item.read && canInboxEdit) {
-      await readMutation.mutateAsync(item.id)
+      try {
+        await readMutation.mutateAsync(item.id)
+      } catch {
+        // 标记已读失败也允许继续打开业务记录
+      }
     }
     const target = resolveNotificationTarget(item)
     if (target) {
@@ -247,7 +253,7 @@ export function NotificationsPage() {
       confirmText: "删除",
     })
     if (!ok) return
-    await deleteInboxMutation.mutateAsync(item.id)
+    deleteInboxMutation.mutate(item.id)
   }
 
   const handleDeleteReminder = async (item: ReminderVO) => {
@@ -258,7 +264,7 @@ export function NotificationsPage() {
       confirmText: "删除",
     })
     if (!ok) return
-    await deleteRemMutation.mutateAsync(item.id)
+    deleteRemMutation.mutate(item.id)
   }
 
   const unreadCount = unreadQuery.data?.count ?? 0
@@ -416,7 +422,7 @@ export function NotificationsPage() {
                     size="sm"
                     className="ml-auto"
                     disabled={readAllMutation.isPending}
-                    onClick={() => void readAllMutation.mutateAsync()}
+                    onClick={() => readAllMutation.mutate()}
                   >
                     <CheckCheck className="size-3.5" /> 全部已读
                   </Button>
@@ -484,7 +490,7 @@ export function NotificationsPage() {
                                 variant="ghost"
                                 size="icon-sm"
                                 title="标记已读"
-                                onClick={() => void readMutation.mutateAsync(item.id)}
+                                onClick={() => readMutation.mutate(item.id)}
                               >
                                 <CheckCheck className="size-3.5" />
                               </Button>
@@ -602,7 +608,7 @@ export function NotificationsPage() {
                                 checked={item.enabled}
                                 disabled={!canReminderEdit}
                                 onCheckedChange={(checked) =>
-                                  void toggleRemMutation.mutateAsync({ id: item.id, enabled: checked })
+                                  toggleRemMutation.mutate({ id: item.id, enabled: checked })
                                 }
                               />
                             </TableCell>
@@ -747,7 +753,7 @@ function ReminderFormDialog({
       toast.error("请选择触发时间")
       return
     }
-    void mutation.mutateAsync({
+    mutation.mutate({
       title: title.trim(),
       content: content.trim(),
       nextFireAt: toApiDateTime(nextFireAt),

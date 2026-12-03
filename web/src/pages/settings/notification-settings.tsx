@@ -212,6 +212,8 @@ export function NotificationSettings() {
       toast.success("通知配置已保存")
       setSecrets(emptySecrets)
       void queryClient.invalidateQueries({ queryKey: ["notification-config"] })
+    } catch {
+      // http 已提示
     } finally {
       setSaving(false)
     }
