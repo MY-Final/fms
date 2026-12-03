@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, LogIn, ShieldCheck, UserPlus } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
@@ -15,6 +15,7 @@ export function InvitePage() {
   const { code = "" } = useParams()
   const { user, token, refresh } = useAuth()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
 
   const previewQuery = useQuery({
     queryKey: ["invite-preview", code],
@@ -27,6 +28,8 @@ export function InvitePage() {
     mutationFn: () => acceptInvite(code),
     onSuccess: async () => {
       await refresh()
+      void queryClient.invalidateQueries({ queryKey: ["my-tenants"] })
+      void queryClient.invalidateQueries({ queryKey: ["invite-preview", code] })
       toast.success("已接受邀请")
       navigate("/select-tenant", { replace: true })
     },

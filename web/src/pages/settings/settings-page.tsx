@@ -79,6 +79,7 @@ export function SettingsPage() {
     try {
       await updateProfile({ nickname: value })
       await refresh()
+      void queryClient.invalidateQueries({ queryKey: ["members"] })
       toast.success("昵称已更新")
     } finally {
       setSavingNickname(false)
@@ -95,6 +96,7 @@ export function SettingsPage() {
     try {
       await renameTenant(value)
       await refresh()
+      void queryClient.invalidateQueries({ queryKey: ["my-tenants"] })
       toast.success("空间名称已更新")
     } finally {
       setSavingTenant(false)
@@ -506,6 +508,7 @@ function MailSettings() {
       setApiKey("")
       setClearApiKey(false)
       void queryClient.invalidateQueries({ queryKey: ["mail-config"] })
+      void queryClient.invalidateQueries({ queryKey: ["notification-config"] })
     } finally {
       setSaving(false)
     }

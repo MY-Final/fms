@@ -132,6 +132,7 @@ export function AssetDetailDialog({
     void queryClient.invalidateQueries({ queryKey: ["asset-attachments", asset?.id] })
     void queryClient.invalidateQueries({ queryKey: ["assets"] })
     void queryClient.invalidateQueries({ queryKey: ["asset-stats"] })
+    void queryClient.invalidateQueries({ queryKey: ["shopping-suggestions"] })
     void queryClient.invalidateQueries({ queryKey: ["overview"] })
     onChanged()
   }

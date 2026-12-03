@@ -165,9 +165,13 @@ export function MedicalVisitsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteMedicalVisit(id),
-    onSuccess: async () => {
+    onSuccess: async (_, id) => {
       toast.success("就诊记录已删除")
-      await invalidateAll()
+      if (detailVisit?.id === id) setDetailVisit(null)
+      await Promise.all([
+        invalidateAll(),
+        queryClient.invalidateQueries({ queryKey: ["medical", "expenses"] }),
+      ])
     },
   })
 
@@ -181,7 +185,10 @@ export function MedicalVisitsPage() {
     onSuccess: async () => {
       toast.success("消费明细已添加")
       setExpForm({ ...expForm, itemName: "", amount: 0 })
-      await queryClient.invalidateQueries({ queryKey: ["medical", "expenses", detailVisit?.id] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["medical", "expenses", detailVisit?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["medical", "visits"] }),
+      ])
     },
   })
 
@@ -189,7 +196,10 @@ export function MedicalVisitsPage() {
     mutationFn: (id: string) => deleteMedicalExpense(id),
     onSuccess: async () => {
       toast.success("消费明细已删除")
-      await queryClient.invalidateQueries({ queryKey: ["medical", "expenses", detailVisit?.id] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["medical", "expenses", detailVisit?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["medical", "visits"] }),
+      ])
     },
   })
 

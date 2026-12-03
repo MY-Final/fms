@@ -13,6 +13,7 @@ const relayQueryKeys = [
   "relay-campaigns",
   "relay-customers",
   "relay-customer-revenues",
+  "customer-profiles",
   "relay-profit",
   "relay-checkins",
   "relay-checkin-stats",

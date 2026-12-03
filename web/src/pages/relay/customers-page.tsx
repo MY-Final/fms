@@ -43,6 +43,7 @@ import { PlatformBadge } from "@/pages/relay/relay-visuals"
 import { relayStatusTone } from "@/lib/badges"
 import { revenueStatusLabels } from "@/lib/constants"
 import { formatDateTime, formatMoney } from "@/lib/format"
+import { invalidateRelayData } from "@/lib/relay-cache"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 import type { CustomerVO } from "@/types/relay"
@@ -478,7 +479,7 @@ export function CustomersPage() {
         open={profileOpen}
         onOpenChange={setProfileOpen}
         customer={profileCustomer}
-        onSaved={() => void queryClient.invalidateQueries({ queryKey: ["relay-customers"] })}
+        onSaved={() => void invalidateRelayData(queryClient)}
       />
 
       <Dialog open={Boolean(revenuesCustomer)} onOpenChange={(open) => !open && setRevenuesCustomer(null)}>

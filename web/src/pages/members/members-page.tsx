@@ -120,6 +120,12 @@ export function MembersPage() {
     void queryClient.invalidateQueries({ queryKey: ["roles"] })
     void queryClient.invalidateQueries({ queryKey: ["permissions"] })
     void queryClient.invalidateQueries({ queryKey: ["invites"] })
+    void queryClient.invalidateQueries({ queryKey: ["my-tenants"] })
+  }
+
+  const refreshWithSession = async () => {
+    refresh()
+    await refreshSession()
   }
 
   const removeMutation = useMutation({
@@ -529,7 +535,7 @@ export function MembersPage() {
         onOpenChange={(open) => (!open ? setRolesDialogMember(null) : undefined)}
         member={rolesDialogMember}
         roles={roles}
-        onSaved={refresh}
+        onSaved={refreshWithSession}
       />
       <RoleDialog
         open={roleDialogOpen}
@@ -539,7 +545,7 @@ export function MembersPage() {
         }}
         role={editingRole}
         permissions={permissions}
-        onSaved={refresh}
+        onSaved={refreshWithSession}
       />
       <InviteCreateDialog
         open={inviteDialogOpen}

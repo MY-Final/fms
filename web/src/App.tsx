@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import type { ReactNode } from "react"
 
@@ -39,7 +39,18 @@ import { RecyclePage } from "@/pages/recycle/recycle-page"
 import { SettingsPage } from "@/pages/settings/settings-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 
-const queryClient = new QueryClient({
+let queryClient: QueryClient
+queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["logs"] })
+      void queryClient.invalidateQueries({ queryKey: ["global-search"] })
+      void queryClient.invalidateQueries({ queryKey: ["overview"] })
+      void queryClient.invalidateQueries({ queryKey: ["calendar"] })
+      void queryClient.invalidateQueries({ queryKey: ["recycle"] })
+      void queryClient.invalidateQueries({ queryKey: ["invite-preview"] })
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 20_000,

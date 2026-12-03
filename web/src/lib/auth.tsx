@@ -40,7 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearToken()
     setTokenState(null)
     setUser(null)
-  }, [])
+    queryClient.clear()
+  }, [queryClient])
 
   const refresh = useCallback(async () => {
     if (!getToken()) {
@@ -83,7 +84,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handler = () => {
       clearSession()
-      queryClient.clear()
       const redirect = encodeURIComponent(window.location.pathname + window.location.search)
       navigate(`/login?redirect=${redirect}`, { replace: true })
     }
@@ -94,21 +94,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (username: string, password: string) => {
       const result = await loginApi({ username, password })
+      queryClient.clear()
       setToken(result.token)
       setTokenState(result.token)
       const current = await refresh()
       return current
     },
-    [refresh],
+    [queryClient, refresh],
   )
 
   const adoptSession = useCallback(
     async (nextToken: string) => {
+      queryClient.clear()
       setToken(nextToken)
       setTokenState(nextToken)
       return refresh()
     },
-    [refresh],
+    [queryClient, refresh],
   )
 
   const switchTenant = useCallback(
@@ -130,8 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 当前 token 已经失效时也要继续清理本地会话
     }
     clearSession()
-    queryClient.clear()
-  }, [clearSession, queryClient])
+  }, [clearSession])
 
   const hasPermission = useCallback(
     (permission?: string | string[]) => {

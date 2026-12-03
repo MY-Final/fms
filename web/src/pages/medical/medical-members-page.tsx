@@ -70,7 +70,11 @@ export function MedicalMembersPage() {
     onSuccess: async () => {
       toast.success(editing ? "档案已更新" : "成员档案已创建")
       setOpen(false)
-      await queryClient.invalidateQueries({ queryKey: ["medical", "members"] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["medical", "members"] }),
+        queryClient.invalidateQueries({ queryKey: ["medical", "visits"] }),
+        queryClient.invalidateQueries({ queryKey: ["medical", "expenses"] }),
+      ])
     },
   })
 

@@ -140,6 +140,8 @@ export function TaxonomyDialog({
     void queryClient.invalidateQueries({ queryKey: ["asset-categories"] })
     void queryClient.invalidateQueries({ queryKey: ["asset-locations"] })
     void queryClient.invalidateQueries({ queryKey: ["assets"] })
+    void queryClient.invalidateQueries({ queryKey: ["asset-detail"] })
+    void queryClient.invalidateQueries({ queryKey: ["shopping-suggestions"] })
     void queryClient.invalidateQueries({ queryKey: ["overview"] })
     onChanged()
   }

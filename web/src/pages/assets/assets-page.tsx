@@ -191,6 +191,9 @@ export function AssetsPage() {
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ["assets"] })
     void queryClient.invalidateQueries({ queryKey: ["asset-stats"] })
+    void queryClient.invalidateQueries({ queryKey: ["asset-detail"] })
+    void queryClient.invalidateQueries({ queryKey: ["asset-logs"] })
+    void queryClient.invalidateQueries({ queryKey: ["shopping-suggestions"] })
     void queryClient.invalidateQueries({ queryKey: ["overview"] })
     void queryClient.invalidateQueries({ queryKey: ["asset-categories"] })
     void queryClient.invalidateQueries({ queryKey: ["asset-locations"] })
