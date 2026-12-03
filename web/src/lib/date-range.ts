@@ -7,11 +7,13 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/
  * 日历页点击业务事件跳转到对应模块时使用，让页面直接定位到当天；
  * 没有该参数时退回默认的「本月」预设。
  */
-export function dateRangeFromUrl(): DateRangeValue {
-  if (typeof window === "undefined") return createPresetDateRange("month")
+export function dateRangeFromUrl(
+  defaultPreset: "month" | "all" = "month",
+): DateRangeValue {
+  if (typeof window === "undefined") return createPresetDateRange(defaultPreset)
   const date = new URLSearchParams(window.location.search).get("date")
   if (date && datePattern.test(date)) {
     return { preset: "custom", from: date, to: date }
   }
-  return createPresetDateRange("month")
+  return createPresetDateRange(defaultPreset)
 }

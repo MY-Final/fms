@@ -86,7 +86,7 @@ export function AssetsPage() {
   const [locationId, setLocationId] = useState(() => searchParams.get("location") ?? "")
   const [kind, setKind] = useState(() => searchParams.get("kind") ?? "")
   const [status, setStatus] = useState(() => searchParams.get("status") ?? "")
-  const [dateRange, setDateRange] = useState<DateRangeValue>(dateRangeFromUrl)
+  const [dateRange, setDateRange] = useState<DateRangeValue>(() => dateRangeFromUrl("all"))
   const [sort, setSort] = useState(() => searchParams.get("sort") ?? "createTime:desc")
   const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get("page")) || 1))
   const [size, setSize] = useState(PAGE_SIZE)
@@ -162,7 +162,7 @@ export function AssetsPage() {
   const stats = statsQuery.data
   const pageData = assetsQuery.data
   const records = pageData?.records ?? []
-  const activeFilterCount = [keyword, categoryId, locationId, kind, status, dateRange.preset !== "month" ? "date" : ""].filter(Boolean).length
+  const activeFilterCount = [keyword, categoryId, locationId, kind, status, dateRange.preset !== "all" ? "date" : ""].filter(Boolean).length
 
   useEffect(() => {
     const detailId = searchParams.get("detail")
@@ -183,7 +183,7 @@ export function AssetsPage() {
     setLocationId("")
     setKind("")
     setStatus("")
-    setDateRange(createPresetDateRange("month"))
+    setDateRange(createPresetDateRange("all"))
     setSort("createTime:desc")
     setPage(1)
   }
