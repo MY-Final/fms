@@ -38,6 +38,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatDateTime, formatMoney } from "@/lib/format"
+import { invalidateRelayData } from "@/lib/relay-cache"
 import { cn } from "@/lib/utils"
 import { PlatformBadge } from "@/pages/relay/relay-visuals"
 import type { InventoryItemVO } from "@/types/relay"
@@ -252,7 +253,7 @@ function InventoryEditDialog({
     mutationFn: upsertRelayInventory,
     onSuccess: () => {
       toast.success("库存盘点已更新")
-      queryClient.invalidateQueries({ queryKey: ["relay-inventory"] })
+      void invalidateRelayData(queryClient)
       onOpenChange(false)
     },
   })

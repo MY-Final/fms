@@ -57,6 +57,7 @@ import {
   revenueStatusLabels,
 } from "@/lib/constants"
 import { formatDateTime, formatMoney } from "@/lib/format"
+import { invalidateRelayData } from "@/lib/relay-cache"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 import { PaymentChannelBadge, PlatformBadge } from "@/pages/relay/relay-visuals"
@@ -102,15 +103,7 @@ export function RevenuePage() {
           (res.repaired > 0 ? `，修正历史金额 ${res.repaired} 条` : "") +
           (res.skippedExcluded > 0 ? `，排除内部账号 ${res.skippedExcluded} 条` : "")
       )
-      queryClient.invalidateQueries({ queryKey: ["site-revenues"] })
-      queryClient.invalidateQueries({ queryKey: ["site-revenue-stats"] })
-      queryClient.invalidateQueries({ queryKey: ["site-revenue-sites"] })
-      queryClient.invalidateQueries({ queryKey: ["site-revenue-analytics"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-campaigns"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-customers"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-customer-revenues"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-profit"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-checkin-leaderboard"] })
+      void invalidateRelayData(queryClient)
     },
   })
 
@@ -173,15 +166,7 @@ export function RevenuePage() {
   const records = listQuery.data?.records ?? []
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["relay-revenues"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-revenue-stats"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-revenue-analytics"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-revenue-sites"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-campaigns"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-customers"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-customer-revenues"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-profit"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-leaderboard"] })
+    void invalidateRelayData(queryClient)
   }
 
   const deleteMutation = useMutation({

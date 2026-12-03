@@ -70,6 +70,7 @@ import { relayStatusTone } from "@/lib/badges"
 import { permissionCodes, relayStatusLabels } from "@/lib/constants"
 import { useDictionary } from "@/lib/dict"
 import { formatDateTime, formatMoney } from "@/lib/format"
+import { invalidateRelayData } from "@/lib/relay-cache"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 import type { RelayRechargeVO } from "@/types/relay"
@@ -157,11 +158,7 @@ export function RelayPage() {
   }
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["relay"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-stats"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-analytics"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-platforms"] })
-    void queryClient.invalidateQueries({ queryKey: ["overview"] })
+    void invalidateRelayData(queryClient)
   }
 
   const deleteMutation = useMutation({

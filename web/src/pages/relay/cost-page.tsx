@@ -80,6 +80,7 @@ import {
   permissionCodes,
 } from "@/lib/constants"
 import { daysUntil, formatDate, formatMoney } from "@/lib/format"
+import { invalidateRelayData } from "@/lib/relay-cache"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 import { CostFormDialog } from "@/pages/relay/cost-form-dialog"
@@ -221,10 +222,7 @@ export function CostPage() {
   }, [analyticsRecords])
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["relay-costs"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-cost-stats"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-cost-analytics"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-cost-providers"] })
+    void invalidateRelayData(queryClient)
   }
 
   const deleteMutation = useMutation({

@@ -81,6 +81,7 @@ import {
 import { useAuth } from "@/lib/auth"
 import { permissionCodes } from "@/lib/constants"
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format"
+import { invalidateRelayData } from "@/lib/relay-cache"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 import { CheckinFormDialog } from "@/pages/relay/checkin-form-dialog"
@@ -125,15 +126,7 @@ export function CheckinPage() {
       toast.success(
         `同步完成：汇总 ${res.daysSynced} 天 / ${res.matchedLogs} 人次签到（${formatQuota(res.totalQuota)} 🥚）`
       )
-      queryClient.invalidateQueries({ queryKey: ["site-checkins"] })
-      queryClient.invalidateQueries({ queryKey: ["site-checkin-stats"] })
-      queryClient.invalidateQueries({ queryKey: ["site-checkin-sites"] })
-      queryClient.invalidateQueries({ queryKey: ["site-checkin-trend"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-checkins"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-checkin-stats"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-checkin-analytics"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-checkin-details"] })
-      queryClient.invalidateQueries({ queryKey: ["relay-checkin-leaderboard"] })
+      void invalidateRelayData(queryClient)
     },
   })
 
@@ -230,12 +223,7 @@ export function CheckinPage() {
   }, [analyticsRecords, rangeDays])
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["relay-checkins"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-stats"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-analytics"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-sites"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-details"] })
-    void queryClient.invalidateQueries({ queryKey: ["relay-checkin-leaderboard"] })
+    void invalidateRelayData(queryClient)
   }
 
   const deleteMutation = useMutation({

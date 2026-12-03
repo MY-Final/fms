@@ -47,6 +47,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/lib/auth"
 import { permissionCodes, revenueSourceLabels } from "@/lib/constants"
 import { formatDate, formatMoney } from "@/lib/format"
+import { invalidateRelayData } from "@/lib/relay-cache"
 import { cn } from "@/lib/utils"
 import type { PageResult } from "@/types/api"
 
@@ -500,20 +501,7 @@ export function BusinessDashboardPage() {
       toast.success(
         `同步完成：收入新增 ${res.revenue.inserted} 条${repaired}，签到汇总 ${res.checkin.daysSynced} 天`
       )
-      for (const queryKey of [
-        "relay-stats",
-        "relay-analytics",
-        "relay-revenue-stats",
-        "relay-revenue-analytics",
-        "relay-cost-stats",
-        "relay-cost-analytics",
-        "relay-checkin-stats",
-        "relay-checkin-range",
-        "relay-profit",
-        "relay-inventory",
-      ]) {
-        queryClient.invalidateQueries({ queryKey: [queryKey] })
-      }
+      void invalidateRelayData(queryClient)
     },
   })
 
