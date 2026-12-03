@@ -39,7 +39,7 @@ var recycleTables = []RecycleTable{
 	{Name: "subscription_item", Label: "会员订阅", TitleExpr: "name", SubtitleExpr: "vendor", QueryPerm: "subscription:item:query", RestoreOrder: 20},
 	{Name: "note_item", Label: "记事本", TitleExpr: "title", SubtitleExpr: "''", QueryPerm: "note:item:query", RestoreOrder: 20},
 	{Name: "calendar_item", Label: "日程任务", TitleExpr: "title", SubtitleExpr: "item_type", QueryPerm: "calendar:item:query", RestoreOrder: 20},
-	{Name: "shopping_item", Label: "购物清单", TitleExpr: "name", SubtitleExpr: "status", QueryPerm: "shopping:item:query", RestoreOrder: 20},
+	{Name: "shopping_item", Label: "购物清单", TitleExpr: "name", SubtitleExpr: "CASE status WHEN 'TODO' THEN '待买' WHEN 'DONE' THEN '已购' ELSE status END", QueryPerm: "shopping:item:query", RestoreOrder: 20},
 	{Name: "bill_item", Label: "周期账单", TitleExpr: "name", SubtitleExpr: "category", QueryPerm: "bill:item:query", RestoreOrder: 20},
 	{Name: "sys_custom_reminder", Label: "自定义提醒", TitleExpr: "title", SubtitleExpr: "repeat_type", QueryPerm: "system:reminder:query", RestoreOrder: 20},
 	{Name: "relay_recharge", Label: "中转充值", TitleExpr: "platform", SubtitleExpr: "IFNULL(transaction_no, '')", QueryPerm: "relay:recharge:query", RestoreOrder: 20},
