@@ -142,7 +142,7 @@ export function DateRangePicker({
             <span className="num truncate">{displayLabel}</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-[380px] rounded-xl p-4 shadow-lg">
+        <PopoverContent align="end" className="w-[calc(100vw-2rem)] rounded-xl p-4 shadow-lg sm:w-[380px]">
           <div className="grid gap-3">
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
               <div className="grid gap-1.5">

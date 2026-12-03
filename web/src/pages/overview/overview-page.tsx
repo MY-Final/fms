@@ -489,10 +489,10 @@ export function OverviewPage() {
             ) : logs.length === 0 ? (
               <EmptyState icon={FileClock} title="暂无操作记录" description="新增资产、修改订阅等操作会记录在这里。" />
             ) : (
-              <div className="relative grid gap-3.5 animate-content-enter">
+              <div className="relative grid min-w-0 gap-3.5 animate-content-enter">
                 <div className="absolute top-1 bottom-1 left-[5px] w-px bg-border" />
                 {logs.map((log) => (
-                  <div key={log.id} className="relative flex gap-3">
+                  <div key={log.id} className="relative flex min-w-0 gap-3">
                     <span className="relative z-10 mt-1.5 size-[11px] shrink-0 rounded-full border-2 border-background bg-primary/70" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">

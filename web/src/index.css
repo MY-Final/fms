@@ -123,6 +123,11 @@
     @apply min-h-dvh;
   }
 
+  /* 防止页面根节点被表格/Tab 的 min-content 宽度撑开，移动端横向滚动交给内部容器。 */
+  main > * {
+    min-width: 0;
+  }
+
   ::selection {
     background: color-mix(in oklab, var(--primary) 18%, white);
   }

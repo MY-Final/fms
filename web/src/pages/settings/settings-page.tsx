@@ -263,11 +263,11 @@ export function SettingsPage() {
                 ) : sessions.length === 0 ? (
                   <div className="text-[12px] text-muted-foreground">暂无活跃会话</div>
                 ) : (
-                  <div className="grid gap-2">
+                  <div className="grid min-w-0 gap-2">
                     {sessions.slice(0, 8).map((session) => (
                       <div
                         key={session.key}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5"
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 text-[12px] font-medium">

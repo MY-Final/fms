@@ -14,8 +14,8 @@ export function AppShell() {
       </aside>
       <div className="min-w-0 lg:pl-[248px]">
         <Topbar />
-        <main className="mx-auto w-full max-w-[1480px] px-4 py-6 lg:px-7 lg:py-7">
-          <div key={location.pathname} className="animate-content-enter">
+        <main className="mx-auto w-full min-w-0 max-w-[1480px] px-4 py-6 lg:px-7 lg:py-7">
+          <div key={location.pathname} className="min-w-0 animate-content-enter">
             <ErrorBoundary>
               <Outlet />
             </ErrorBoundary>

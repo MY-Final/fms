@@ -159,7 +159,7 @@ export function Topbar() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
         <Button
           variant="outline"
           size="sm"
@@ -277,9 +277,17 @@ export function Topbar() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8 gap-2 px-2.5 font-normal">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-2 font-normal sm:gap-2 sm:px-2.5"
+              aria-label={`切换空间：${user?.tenantName ?? "选择空间"}`}
+              title={user?.tenantName ?? "切换空间"}
+            >
               <Building2 className="size-3.5 text-muted-foreground" />
-              <span className="max-w-[160px] truncate text-[12px]">{user?.tenantName ?? "选择空间"}</span>
+              <span className="hidden max-w-[160px] truncate text-[12px] sm:inline">
+                {user?.tenantName ?? "选择空间"}
+              </span>
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
