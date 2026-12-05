@@ -58,6 +58,7 @@ import {
 } from "@/lib/constants"
 import { formatDateTime, formatMoney } from "@/lib/format"
 import { invalidateRelayData } from "@/lib/relay-cache"
+import { isQuotaGrant } from "@/lib/revenue"
 import { useDebouncedValue } from "@/lib/use-debounced-value"
 import { cn } from "@/lib/utils"
 import { PaymentChannelBadge, PlatformBadge } from "@/pages/relay/relay-visuals"
@@ -82,6 +83,7 @@ export function RevenuePage() {
   const debouncedKeyword = useDebouncedValue(keyword, 350)
   const [status, setStatus] = useState("")
   const [source, setSource] = useState("")
+  const [gift, setGift] = useState("")
   const [siteName, setSiteName] = useState("")
   const [dateRange, setDateRange] = useState<DateRangeValue>(dateRangeFromUrl)
   const [page, setPage] = useState(1)
@@ -145,7 +147,7 @@ export function RevenuePage() {
     staleTime: 60_000,
   })
   const listQuery = useQuery({
-    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, siteName, customerName, campaign, dateRange.from, dateRange.to],
+    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, gift, siteName, customerName, campaign, dateRange.from, dateRange.to],
     queryFn: () =>
       fetchSiteRevenuePage({
         current: page,
@@ -153,6 +155,7 @@ export function RevenuePage() {
         keyword: debouncedKeyword || undefined,
         status: status || undefined,
         source: source || undefined,
+        gift: gift || undefined,
         siteName: siteName || undefined,
         customerName: customerName || undefined,
         campaign: campaign || undefined,
@@ -296,6 +299,22 @@ export function RevenuePage() {
               </SelectContent>
             </Select>
             <Select
+              value={gift || "all"}
+              onValueChange={(value) => {
+                setGift(value === "all" ? "" : value)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="w-[120px]">
+                <SelectValue placeholder="全部类型" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部类型</SelectItem>
+                <SelectItem value="no">仅收款</SelectItem>
+                <SelectItem value="yes">仅赠送额度</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
               value={status || "all"}
               onValueChange={(value) => {
                 setStatus(value === "all" ? "" : value)
@@ -370,6 +389,7 @@ export function RevenuePage() {
                 setCustomerName("")
                 setCampaign("")
                 setSource("")
+                setGift("")
                 setStatus("")
                 setSiteName("")
                 setDateRange({ preset: "all", from: "", to: "" })
@@ -394,7 +414,7 @@ export function RevenuePage() {
           <EmptyState
             icon={CircleDollarSign}
             title={
-              debouncedKeyword || status || source || siteName || customerName || campaign
+              debouncedKeyword || status || source || gift || siteName || customerName || campaign
                 ? "没有匹配的收入记录"
                 : "还没有站点收入记录"
             }
@@ -425,6 +445,7 @@ export function RevenuePage() {
               <TableBody>
                 {records.map((item) => {
                   const isLarge = Number(item.amount) >= 50
+                  const grant = isQuotaGrant(item)
                   const paymentLabel = item.paymentMethod
                     ? revenuePaymentLabels[item.paymentMethod] ?? item.paymentMethod
                     : "—"
@@ -442,22 +463,39 @@ export function RevenuePage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <SourceBadge source={item.source} />
+                        <div className="flex items-center gap-1.5">
+                          <SourceBadge source={item.source} />
+                          {grant && <Badge variant="warning">赠送</Badge>}
+                        </div>
                       </TableCell>
                       <TableCell className="num text-right">
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-md px-1.5 py-0.5 font-semibold",
-                            isLarge
-                              ? "bg-teal-500/10 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300"
-                              : "text-foreground",
-                          )}
-                        >
-                          {formatMoney(item.amount)}
-                        </span>
+                        {grant ? (
+                          <span className="text-[11px] text-muted-foreground">不计收入</span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "inline-flex items-center rounded-md px-1.5 py-0.5 font-semibold",
+                              isLarge
+                                ? "bg-teal-500/10 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300"
+                                : "text-foreground",
+                            )}
+                          >
+                            {formatMoney(item.amount)}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="num text-right">
-                        {item.quotaAmount == null ? "—" : `${item.quotaAmount} ${item.quotaCurrency}`}
+                        {item.quotaAmount == null ? (
+                          "—"
+                        ) : (
+                          <span
+                            className={cn(
+                              grant && "font-semibold text-amber-700 dark:text-amber-400",
+                            )}
+                          >
+                            {item.quotaAmount} {item.quotaCurrency}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <div className="num text-[12px]">{formatDateTime(item.receivedTime)}</div>
@@ -526,10 +564,15 @@ export function RevenuePage() {
                       <Badge variant="muted">
                         {revenueSourceLabels[item.source] ?? item.source}
                       </Badge>
+                      {isQuotaGrant(item) && <Badge variant="warning">赠送</Badge>}
                     </>
                   }
                   fields={[
-                    { label: "实收金额", value: formatMoney(item.amount), emphasis: true },
+                    {
+                      label: "实收金额",
+                      value: isQuotaGrant(item) ? "赠送（不计收入）" : formatMoney(item.amount),
+                      emphasis: true,
+                    },
                     {
                       label: "额度",
                       value:

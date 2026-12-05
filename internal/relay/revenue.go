@@ -32,15 +32,17 @@ type RevenueCreateDTO struct {
 type RevenueUpdateDTO = RevenueCreateDTO
 
 type RevenueQueryDTO struct {
-	Keyword       string    `json:"keyword"`
-	Status        string    `json:"status"`
-	Source        string    `json:"source"`
-	SiteName      string    `json:"siteName"`
-	PaymentMethod string    `json:"paymentMethod"`
-	CustomerName  string    `json:"customerName"`
-	Campaign      string    `json:"campaign"`
-	FromDate      *api.Date `json:"fromDate"`
-	ToDate        *api.Date `json:"toDate"`
+	Keyword       string `json:"keyword"`
+	Status        string `json:"status"`
+	Source        string `json:"source"`
+	SiteName      string `json:"siteName"`
+	PaymentMethod string `json:"paymentMethod"`
+	CustomerName  string `json:"customerName"`
+	Campaign      string `json:"campaign"`
+	// Gift 区分收款与赠送/补偿额度：yes=仅赠送（实收为 0 但有发放额度），no=仅实际收款。
+	Gift     string    `json:"gift"`
+	FromDate *api.Date `json:"fromDate"`
+	ToDate   *api.Date `json:"toDate"`
 }
 
 type RevenueVO struct {
@@ -107,6 +109,13 @@ func (s *RevenueService) Page(ctx context.Context, page api.PageQuery, query Rev
 	}
 	if campaign := strings.TrimSpace(query.Campaign); campaign != "" {
 		q = q.Where("campaign = ?", campaign)
+	}
+	switch strings.ToLower(strings.TrimSpace(query.Gift)) {
+	case "yes":
+		// 赠送/补偿：没有实收，但发放了额度。余额支付的套餐订阅不算赠送，排除。
+		q = q.Where("amount <= 0 AND quota_amount > 0 AND source <> 'subscription'")
+	case "no":
+		q = q.Where("(amount > 0 OR source = 'subscription' OR quota_amount IS NULL OR quota_amount <= 0)")
 	}
 	if method := strings.TrimSpace(query.PaymentMethod); method != "" {
 		q = q.Where("payment_method = ?", method)

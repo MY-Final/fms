@@ -132,6 +132,7 @@ export interface SiteRevenueQuery {
   customerName?: string
   campaign?: string
   paymentMethod?: string
+  gift?: string
   fromDate?: string
   toDate?: string
 }

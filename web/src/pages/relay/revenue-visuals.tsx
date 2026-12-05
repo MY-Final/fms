@@ -37,6 +37,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { PaymentChannelBadge, PlatformBadge } from "@/pages/relay/relay-visuals"
 import { relayStatusTone } from "@/lib/badges"
+import { isQuotaGrant } from "@/lib/revenue"
 import { revenuePaymentLabels, revenueSourceLabels, revenueStatusLabels } from "@/lib/constants"
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -96,7 +97,7 @@ function MoneyValue({ value, muted = false }: { value: number | undefined; muted
 }
 
 function buildDailySeries(records: SiteRevenueVO[], days: number) {
-  const paid = records.filter((item) => item.status === "PAID")
+  const paid = records.filter((item) => item.status === "PAID" && !isQuotaGrant(item))
   const map = new Map<string, { amount: number; count: number }>()
   for (const item of paid) {
     const key = item.receivedTime.slice(0, 10)
@@ -133,45 +134,64 @@ export function RevenueKpiGrid({
   records: SiteRevenueVO[]
   loading: boolean
 }) {
-  const { momPercent, recent7Count, avgAmount } = useMemo(() => {
-    const spark = buildDailySeries(records, 7)
-    const paid = records.filter((item) => item.status === "PAID")
+  const { momPercent, recent7Count, avgAmount, paidCount, monthGrantAmount, monthGrantCount } =
+    useMemo(() => {
+      const spark = buildDailySeries(records, 7)
+      const paid = records.filter((item) => item.status === "PAID")
+      const orders = paid.filter((item) => Number(item.amount) > 0)
 
-    const now = new Date()
-    const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
-    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, "0")}`
+      const now = new Date()
+      const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
+      const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, "0")}`
 
-    let curSum = 0
-    let prevSum = 0
-    for (const item of paid) {
-      const ym = item.receivedTime.slice(0, 7)
-      if (ym === curMonth) curSum += Number(item.amount) || 0
-      else if (ym === prevMonth) prevSum += Number(item.amount) || 0
-    }
+      let curSum = 0
+      let prevSum = 0
+      let grantAmount = 0
+      let grantCount = 0
+      for (const item of paid) {
+        const ym = item.receivedTime.slice(0, 7)
+        // 赠送/补偿没有实收，单独统计，不混进收款趋势和笔数。
+        if (isQuotaGrant(item)) {
+          if (ym === curMonth) {
+            grantAmount += Number(item.quotaAmount) || 0
+            grantCount += 1
+          }
+          continue
+        }
+        const amount = Number(item.amount) || 0
+        if (ym === curMonth) curSum += amount
+        else if (ym === prevMonth) prevSum += amount
+      }
 
-    const effectiveCur = stats?.monthAmount ?? curSum
-    const mom =
-      prevSum > 0
-        ? Math.round(((effectiveCur - prevSum) / prevSum) * 100)
-        : effectiveCur > 0
-          ? null
+      const effectiveCur = stats?.monthAmount ?? curSum
+      const mom =
+        prevSum > 0
+          ? Math.round(((effectiveCur - prevSum) / prevSum) * 100)
+          : effectiveCur > 0
+            ? null
+            : 0
+
+      const count7 = spark.reduce((sum, day) => sum + day.count, 0)
+      const avg =
+        orders.length > 0
+          ? orders.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) / orders.length
           : 0
 
-    const count7 = spark.reduce((sum, day) => sum + day.count, 0)
-    const avg = stats && stats.totalCount > 0 ? stats.totalAmount / stats.totalCount : 0
-
-    return {
-      momPercent: mom,
-      recent7Count: count7,
-      avgAmount: avg,
-    }
-  }, [records, stats])
+      return {
+        momPercent: mom,
+        recent7Count: count7,
+        avgAmount: avg,
+        paidCount: orders.length,
+        monthGrantAmount: Number(grantAmount.toFixed(2)),
+        monthGrantCount: grantCount,
+      }
+    }, [records, stats])
 
   if (loading) {
     return (
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, index) => (
           <div
             key={index}
             className="rounded-xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-border dark:bg-card"
@@ -192,9 +212,18 @@ export function RevenueKpiGrid({
     "rounded-xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-border dark:bg-card"
   const pillClass =
     "num inline-flex items-center gap-0.5 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-muted dark:text-muted-foreground"
+  const monthAmountValue = Number(stats?.monthAmount ?? 0)
+  const grantRatio =
+    monthGrantCount > 0 && monthAmountValue > 0 ? (monthGrantAmount / monthAmountValue) * 100 : null
+  const grantRate =
+    grantRatio == null
+      ? null
+      : grantRatio >= 10
+        ? `${Math.round(grantRatio)}%`
+        : `${grantRatio.toFixed(1)}%`
 
   return (
-    <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 animate-content-enter">
+    <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5 animate-content-enter">
       <div className={cardClass}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
@@ -252,12 +281,25 @@ export function RevenueKpiGrid({
       <div className={cardClass}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
+            本月赠送额度
+          </span>
+          <span className={pillClass}>{monthGrantCount} 笔</span>
+        </div>
+        <MoneyValue value={monthGrantAmount} muted={monthGrantCount > 0} />
+        <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
+          {grantRate != null ? `占本月收款 ${grantRate}%` : "本月暂无赠送/补偿额度"}
+        </div>
+      </div>
+
+      <div className={cardClass}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-zinc-500 dark:text-muted-foreground">
             收款笔数
           </span>
           <span className={pillClass}>近 7 天 +{recent7Count} 笔</span>
         </div>
         <div className="num mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-foreground">
-          {stats?.totalCount ?? "—"}
+          {paidCount > 0 ? paidCount : "—"}
         </div>
         <div className="mt-1.5 text-[11px] text-zinc-400 dark:text-muted-foreground">
           {stats?.lastReceivedTime ? `最近 ${formatDate(stats.lastReceivedTime)}` : "暂无已收款记录"}
@@ -497,6 +539,7 @@ export function RevenueDetailDialog({
   const paymentLabel = item.paymentMethod
     ? revenuePaymentLabels[item.paymentMethod] ?? item.paymentMethod
     : "未指定"
+  const grant = isQuotaGrant(item)
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -514,23 +557,32 @@ export function RevenueDetailDialog({
           <div className="flex flex-wrap items-center gap-2 pr-6">
             <PlatformBadge platform={item.siteName} />
             <SourceBadge source={item.source} />
+            {grant && <Badge variant="warning">赠送额度</Badge>}
             <Badge variant={relayStatusTone(item.status)}>
               {revenueStatusLabels[item.status] ?? item.status}
             </Badge>
           </div>
           <DialogTitle className="mt-2 flex items-baseline gap-2">
-            <span className="num text-2xl font-bold tracking-tight text-foreground">
-              {formatMoney(item.amount)}
-            </span>
-            {item.quotaAmount != null && (
-              <span className="num text-[12px] font-normal text-muted-foreground">
-                发放 {item.quotaAmount} {item.quotaCurrency}
+            {grant ? (
+              <span className="num text-2xl font-bold tracking-tight text-amber-700 dark:text-amber-400">
+                赠送 {item.quotaAmount} {item.quotaCurrency}
               </span>
+            ) : (
+              <>
+                <span className="num text-2xl font-bold tracking-tight text-foreground">
+                  {formatMoney(item.amount)}
+                </span>
+                {item.quotaAmount != null && (
+                  <span className="num text-[12px] font-normal text-muted-foreground">
+                    发放 {item.quotaAmount} {item.quotaCurrency}
+                  </span>
+                )}
+              </>
             )}
           </DialogTitle>
           <DialogDescription className="flex items-center gap-1.5 text-[12px]">
             <ReceiptText className="size-3.5" />
-            站点收款凭证与订单详情
+            {grant ? "赠送/补偿额度记录，不计入实收金额" : "站点收款凭证与订单详情"}
           </DialogDescription>
         </DialogHeader>
 
