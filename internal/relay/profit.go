@@ -155,14 +155,50 @@ func (s *RevenueService) Profit(ctx context.Context, query ProfitQueryDTO,
 	out.Inventory.RemainingCny = api.Dec(inventoryCny)
 	out.Coverage.RevenueCount = revenueRow.Count
 	out.Coverage.RechargeCount = rechargeRow.Count
-
 	if from != nil || to != nil {
-		reason := "消耗口径需要期初库存快照，目前只保存最新盘点值，请查看「全部区间」"
 		out.Consumption = ProfitCaliberVO{
 			Available:         false,
-			UnavailableReason: &reason,
+			UnavailableReason: ptrStr("请选择完整的起止日期区间，或在「全部区间」查看累计消耗口径"),
 			Revenue:           api.Dec(revenue.Round(2)),
 			OpCost:            api.Dec(opCost.Round(2)),
+		}
+		if from != nil && to != nil {
+			// 用每日快照还原期初/期末库存：消耗成本 = 期间充值 + 期初库存 − 期末库存。
+			snap := NewSnapshotService(s.db)
+			startDay := *from
+			endDay := to.AddDate(0, 0, -1)
+			opening, okOpen, err := snap.InventoryAt(ctx, tenantID, startDay.AddDate(0, 0, -1))
+			if err != nil {
+				return ProfitVO{}, err
+			}
+			closing, okClose, err := snap.InventoryAt(ctx, tenantID, endDay)
+			if err != nil {
+				return ProfitVO{}, err
+			}
+			if okOpen && okClose {
+				consumed := recharge.Add(opening).Sub(closing)
+				reason := ""
+				if consumed.IsNegative() {
+					consumed = decimal.Zero
+					reason = "库存快照显示结存增加，已按 0 计算，建议核对充值记录与盘点"
+				}
+				consumptionProfit := revenue.Sub(opCost).Sub(consumed)
+				caliber := ProfitCaliberVO{
+					Available:    true,
+					Revenue:      api.Dec(revenue.Round(2)),
+					OpCost:       api.Dec(opCost.Round(2)),
+					ConsumedCost: api.Dec(consumed.Round(2)),
+					Profit:       api.Dec(consumptionProfit.Round(2)),
+					Margin:       margin(consumptionProfit),
+				}
+				if reason != "" {
+					caliber.UnavailableReason = &reason
+				}
+				out.Consumption = caliber
+			} else {
+				out.Consumption.UnavailableReason = ptrStr(
+					"该区间缺少期初或期末库存快照。系统每天 00:10 自动生成快照（历史回填不含库存），积累后即可按天/按月计算消耗口径")
+			}
 		}
 		return out, nil
 	}
@@ -188,3 +224,5 @@ func (s *RevenueService) Profit(ctx context.Context, query ProfitQueryDTO,
 	}
 	return out, nil
 }
+
+func ptrStr(value string) *string { return &value }

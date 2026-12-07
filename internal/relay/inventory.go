@@ -51,6 +51,11 @@ type InventorySummaryVO struct {
 	PlatformCount     int         `json:"platformCount"`
 	ConfiguredCount   int         `json:"configuredCount"`
 	LowStockCount     int         `json:"lowStockCount"`
+	// 近期消耗速度与可支撑天数，用于判断什么时候需要补货。
+	DailyBurnCny   api.Decimal `json:"dailyBurnCny"`
+	DaysLeft       float64     `json:"daysLeft"`
+	BurnWindowDays int         `json:"burnWindowDays"`
+	BurnEstimated  bool        `json:"burnEstimated"`
 }
 
 type InventoryOverviewVO struct {
@@ -214,18 +219,24 @@ func (s *Service) InventoryOverview(ctx context.Context) (InventoryOverviewVO, e
 		totalRate = r
 	}
 
-	return InventoryOverviewVO{
-		Summary: InventorySummaryVO{
-			TotalPurchasedCny: api.Decimal{Decimal: totalPurchased.Round(2)},
-			TotalRemainingCny: api.Decimal{Decimal: totalRemaining.Round(2)},
-			TotalConsumedCny:  api.Decimal{Decimal: totalConsumed},
-			ConsumedRate:      totalRate,
-			PlatformCount:     len(items),
-			ConfiguredCount:   configuredCount,
-			LowStockCount:     lowStockCount,
-		},
-		Items: items,
-	}, nil
+	summary := InventorySummaryVO{
+		TotalPurchasedCny: api.Decimal{Decimal: totalPurchased.Round(2)},
+		TotalRemainingCny: api.Decimal{Decimal: totalRemaining.Round(2)},
+		TotalConsumedCny:  api.Decimal{Decimal: totalConsumed},
+		ConsumedRate:      totalRate,
+		PlatformCount:     len(items),
+		ConfiguredCount:   configuredCount,
+		LowStockCount:     lowStockCount,
+	}
+	if tenantID, ok := tenant.FromContext(ctx); ok {
+		if burn, err := NewSnapshotService(s.db).Burn(ctx, tenantID, 30, time.Now()); err == nil {
+			summary.DailyBurnCny = api.Decimal{Decimal: burn.DailyCny}
+			summary.DaysLeft = burn.DaysLeft
+			summary.BurnWindowDays = burn.WindowDays
+			summary.BurnEstimated = burn.Estimated
+		}
+	}
+	return InventoryOverviewVO{Summary: summary, Items: items}, nil
 }
 
 func (s *Service) UpsertInventory(ctx context.Context, dto InventoryUpsertDTO) error {

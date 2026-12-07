@@ -136,6 +136,7 @@ func main() {
 	costHandler := relay.NewCostHandler(gdb, costSvc)
 	relaySyncSvc := relay.NewSyncService(gdb, syncConfigAdapter{svc: syncConfigSvc}, notificationSvc)
 	relaySyncHandler := relay.NewSyncHandler(gdb, relaySyncSvc)
+	snapshotSvc := relay.NewSnapshotService(gdb)
 	dictHandler := dict.NewHandler(gdb, dict.NewService(gdb))
 	medicalMemberSvc := medical.NewMemberService(gdb)
 	medicalVisitSvc := medical.NewVisitService(gdb)
@@ -242,6 +243,33 @@ func main() {
 			relaySyncSvc.SyncAllForTenants(ctx, tenantIDs)
 		}
 	})
+	// 每天 00:10（Asia/Shanghai）生成前一天的经营快照，含库存结存，供按区间计算消耗口径毛利。
+	_, _ = scheduler.AddFunc("10 0 * * *", func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				slog.Error("生成经营快照失败", "panic", recovered)
+			}
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		count, err := snapshotSvc.RunDate(ctx, time.Now().AddDate(0, 0, -1), true)
+		if err != nil {
+			slog.Warn("生成经营快照失败", "error", err.Error())
+			return
+		}
+		slog.Info("经营快照生成完成", "tenants", count)
+	})
+	// 每天 09:05（Asia/Shanghai）检查上游余额，低于阈值或可支撑天数不足时推送通知。
+	_, _ = scheduler.AddFunc("5 9 * * *", func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				slog.Error("上游余额预警执行失败", "panic", recovered)
+			}
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		snapshotSvc.CheckInventoryAlerts(ctx, notificationSvc)
+	})
 	// 每天 03:30（Asia/Shanghai）按保留期清理操作/登录日志与回收站；保留期为 0 时不注册。
 	if cfg.LogRetentionDays > 0 || cfg.RecycleRetentionDays > 0 {
 		_, _ = scheduler.AddFunc("30 3 * * *", func() {
@@ -256,6 +284,22 @@ func main() {
 		})
 	}
 	scheduler.Start()
+
+	// 启动时补齐最近 7 天缺失的快照（历史回填不写库存），并记录当天库存基准。
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		if count, err := snapshotSvc.Backfill(ctx, 7); err != nil {
+			slog.Warn("补齐经营快照失败", "error", err.Error())
+		} else if count > 0 {
+			slog.Info("补齐经营快照完成", "rows", count)
+		}
+		if count, err := snapshotSvc.RunDate(ctx, time.Now(), true); err != nil {
+			slog.Warn("记录当日库存基准失败", "error", err.Error())
+		} else if count > 0 {
+			slog.Info("记录当日库存基准完成", "tenants", count)
+		}
+	}()
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,

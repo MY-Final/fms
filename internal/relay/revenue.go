@@ -40,7 +40,9 @@ type RevenueQueryDTO struct {
 	CustomerName  string `json:"customerName"`
 	Campaign      string `json:"campaign"`
 	// Gift 区分收款与赠送/补偿额度：yes=仅赠送（实收为 0 但有发放额度），no=仅实际收款。
-	Gift     string    `json:"gift"`
+	Gift string `json:"gift"`
+	// Settled 回款状态：yes=已结算，no=待结算（兑换码等第三方渠道）。
+	Settled  string    `json:"settled"`
 	FromDate *api.Date `json:"fromDate"`
 	ToDate   *api.Date `json:"toDate"`
 }
@@ -58,6 +60,8 @@ type RevenueVO struct {
 	TradeNo       *string      `json:"tradeNo"`
 	Status        string       `json:"status"`
 	Campaign      *string      `json:"campaign"`
+	Settled       bool         `json:"settled"`
+	SettledTime   *api.Time    `json:"settledTime"`
 	Remark        *string      `json:"remark"`
 	CreateTime    api.Time     `json:"createTime"`
 	UpdateTime    api.Time     `json:"updateTime"`
@@ -69,6 +73,8 @@ type RevenueStatsVO struct {
 	PendingAmount    api.Decimal `json:"pendingAmount"`
 	PendingCount     int64       `json:"pendingCount"`
 	RefundedAmount   api.Decimal `json:"refundedAmount"`
+	UnsettledAmount  api.Decimal `json:"unsettledAmount"`
+	UnsettledCount   int64       `json:"unsettledCount"`
 	TotalCount       int64       `json:"totalCount"`
 	LastReceivedTime *api.Time   `json:"lastReceivedTime"`
 }
@@ -117,6 +123,14 @@ func (s *RevenueService) Page(ctx context.Context, page api.PageQuery, query Rev
 	case "no":
 		q = q.Where("(amount > 0 OR source = 'subscription' OR quota_amount IS NULL OR quota_amount <= 0)")
 	}
+	if settled := strings.ToLower(strings.TrimSpace(query.Settled)); settled != "" {
+		switch settled {
+		case "yes":
+			q = q.Where("settled_time IS NOT NULL")
+		case "no":
+			q = q.Where("settled_time IS NULL")
+		}
+	}
 	if method := strings.TrimSpace(query.PaymentMethod); method != "" {
 		q = q.Where("payment_method = ?", method)
 	}
@@ -154,6 +168,8 @@ func (s *RevenueService) Stats(ctx context.Context) (RevenueStatsVO, error) {
 	refundedAmount := decimal.Zero
 	var pendingCount int64
 	var paidCount int64
+	var unsettledAmount decimal.Decimal
+	var unsettledCount int64
 	var lastReceivedTime *api.Time
 	now := time.Now()
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
@@ -164,6 +180,10 @@ func (s *RevenueService) Stats(ctx context.Context) (RevenueStatsVO, error) {
 		case "PAID":
 			paidCount++
 			totalAmount = totalAmount.Add(row.Amount)
+			if row.SettledTime == nil {
+				unsettledAmount = unsettledAmount.Add(row.Amount)
+				unsettledCount++
+			}
 			if !row.ReceivedTime.Before(monthStart) && row.ReceivedTime.Before(nextMonthStart) {
 				monthAmount = monthAmount.Add(row.Amount)
 			}
@@ -184,6 +204,8 @@ func (s *RevenueService) Stats(ctx context.Context) (RevenueStatsVO, error) {
 		PendingAmount:    api.Decimal{Decimal: pendingAmount},
 		PendingCount:     pendingCount,
 		RefundedAmount:   api.Decimal{Decimal: refundedAmount},
+		UnsettledAmount:  api.Decimal{Decimal: unsettledAmount},
+		UnsettledCount:   unsettledCount,
 		TotalCount:       paidCount,
 		LastReceivedTime: lastReceivedTime,
 	}, nil
@@ -257,6 +279,19 @@ func (s *RevenueService) Delete(ctx context.Context, id int64) error {
 	return s.db.WithContext(ctx).Model(&model.SiteRevenue{}).Where("id = ?", id).Update("deleted", 1).Error
 }
 
+// Settle 标记/取消标记渠道回款，settled=true 时写入当前时间。
+func (s *RevenueService) Settle(ctx context.Context, id int64, settled bool) error {
+	if _, err := s.requireRevenue(ctx, id); err != nil {
+		return err
+	}
+	var value any
+	if settled {
+		value = time.Now()
+	}
+	return s.db.WithContext(ctx).Model(&model.SiteRevenue{}).Where("id = ?", id).
+		Updates(map[string]any{"settled_time": value}).Error
+}
+
 func (s *RevenueService) requireRevenue(ctx context.Context, id int64) (model.SiteRevenue, error) {
 	var rows []model.SiteRevenue
 	if err := s.db.WithContext(ctx).Where("id = ?", id).Limit(1).Find(&rows).Error; err != nil {
@@ -325,7 +360,18 @@ func buildRevenueItem(dto RevenueCreateDTO) (model.SiteRevenue, error) {
 		Status:        status,
 		Campaign:      trimToNull(dto.Campaign),
 		Remark:        trimToNull(dto.Remark),
+		// 兑换码等第三方渠道先记为待结算，回款后再标记；其余渠道登记即视为已结算。
+		SettledTime: settledTimeFor(source),
 	}, nil
+}
+
+// settledTimeFor 返回登记时的结算时间：第三方渠道（兑换码）为空表示待结算。
+func settledTimeFor(source string) *time.Time {
+	if source == "redemption" {
+		return nil
+	}
+	now := time.Now()
+	return &now
 }
 
 func toRevenueVO(row model.SiteRevenue) RevenueVO {
@@ -333,6 +379,11 @@ func toRevenueVO(row model.SiteRevenue) RevenueVO {
 	if row.QuotaAmount.Valid {
 		v := api.Decimal{Decimal: row.QuotaAmount.Decimal}
 		quotaAmount = &v
+	}
+	var settledTime *api.Time
+	if row.SettledTime != nil {
+		t := api.Time{Time: *row.SettledTime}
+		settledTime = &t
 	}
 	return RevenueVO{
 		ID:            api.ID(row.ID),
@@ -347,6 +398,8 @@ func toRevenueVO(row model.SiteRevenue) RevenueVO {
 		TradeNo:       row.TradeNo,
 		Status:        row.Status,
 		Campaign:      row.Campaign,
+		Settled:       row.SettledTime != nil,
+		SettledTime:   settledTime,
 		Remark:        row.Remark,
 		CreateTime:    api.Time{Time: row.CreateTime},
 		UpdateTime:    api.Time{Time: row.UpdateTime},

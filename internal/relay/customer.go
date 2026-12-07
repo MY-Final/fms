@@ -2,6 +2,7 @@ package relay
 
 import (
 	"context"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"fms-go/internal/common/tenant"
 
 	"github.com/shopspring/decimal"
+	"gorm.io/gorm"
 )
 
 // CustomerQueryDTO 客户台账筛选条件。
@@ -55,6 +57,12 @@ type CustomerPageVO struct {
 	TotalRevenue  api.Decimal `json:"totalRevenue"`
 	TotalPending  api.Decimal `json:"totalPending"`
 	Tags          []string    `json:"tags"`
+
+	// 运营视角：近 30 天新客、静默 60 天以上、近 30 天下单客户与复购率。
+	NewCustomers30d int64   `json:"newCustomers30d"`
+	Silent60d       int64   `json:"silent60d"`
+	RecentCustomers int64   `json:"recentCustomers"`
+	RepeatRate      float64 `json:"repeatRate"`
 }
 
 // customerSilentDays 超过这个天数没下单就算沉默客户。
@@ -246,6 +254,12 @@ func (s *RevenueService) Customers(ctx context.Context, page api.PageQuery,
 	})
 
 	summary := summarizeCustomers(filtered)
+	newCustomers30d, silent60d, recentCustomers, repeatCustomers := customerOpsMetrics(
+		db, tenantID, filtered, aliasToName, now)
+	repeatRate := 0.0
+	if recentCustomers > 0 {
+		repeatRate = math.Round(float64(repeatCustomers)/float64(recentCustomers)*1000) / 10
+	}
 	start := int(page.Offset())
 	if start > len(filtered) {
 		start = len(filtered)
@@ -272,6 +286,11 @@ func (s *RevenueService) Customers(ctx context.Context, page api.PageQuery,
 		TotalRevenue:  api.Dec(summary.revenue),
 		TotalPending:  api.Dec(summary.pending),
 		Tags:          tags,
+
+		NewCustomers30d: newCustomers30d,
+		Silent60d:       silent60d,
+		RecentCustomers: recentCustomers,
+		RepeatRate:      repeatRate,
 	}, nil
 }
 
@@ -295,6 +314,44 @@ func summarizeCustomers(customers []CustomerVO) customerSummary {
 		out.pending = out.pending.Add(parseMoney(customer.PendingAmount.String()))
 	}
 	return out
+}
+
+// customerOpsMetrics 统计近 30 天新客、静默 60 天、近 30 天下单客户与复购人数。
+func customerOpsMetrics(db *gorm.DB, tenantID int64, customers []CustomerVO,
+	aliasToName map[string]string, now time.Time) (int64, int64, int64, int64) {
+	since30 := now.AddDate(0, 0, -30)
+	type recentRow struct {
+		CustomerName string
+		Cnt          int64
+	}
+	var rows []recentRow
+	if err := db.Table("site_revenue").
+		Select("customer_name, COUNT(*) AS cnt").
+		Where("tenant_id = ? AND deleted = 0 AND status = 'PAID' AND amount > 0 AND received_time >= ? AND customer_name IS NOT NULL AND customer_name <> ''",
+			tenantID, since30).
+		Group("customer_name").Scan(&rows).Error; err != nil {
+		return 0, 0, 0, 0
+	}
+	recentByName := make(map[string]int64, len(rows))
+	for _, r := range rows {
+		recentByName[resolveDisplayName(r.CustomerName, aliasToName)] += r.Cnt
+	}
+	var new30, silent60, recent, repeat int64
+	for _, customer := range customers {
+		if customer.FirstOrderAt != nil && !customer.FirstOrderAt.Time.Before(since30) {
+			new30++
+		}
+		if customer.SilentDays > 60 {
+			silent60++
+		}
+		if count := recentByName[customer.CustomerName]; count > 0 {
+			recent++
+			if count >= 2 {
+				repeat++
+			}
+		}
+	}
+	return new30, silent60, recent, repeat
 }
 
 func resolveDisplayName(raw string, aliasToName map[string]string) string {

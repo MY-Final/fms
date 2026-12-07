@@ -39,6 +39,7 @@ func (h *RevenueHandler) RegisterRoutes(v1 *gin.RouterGroup) {
 	group.DELETE("/customers/profiles/:id", edit, h.DeleteCustomerProfile)
 	group.POST("", add, h.Create)
 	group.PUT("/:id", edit, h.Update)
+	group.PUT("/:id/settle", edit, h.Settle)
 	group.DELETE("/:id", deletePerm, h.Delete)
 }
 
@@ -124,6 +125,27 @@ func (h *RevenueHandler) Delete(c *gin.Context) {
 	api.OK(c, nil)
 }
 
+type revenueSettleDTO struct {
+	Settled bool `json:"settled"`
+}
+
+// Settle 标记渠道回款（settled=true）或撤销标记。
+func (h *RevenueHandler) Settle(c *gin.Context) {
+	id, ok := web.ParsePathID(c, "id")
+	if !ok {
+		return
+	}
+	var dto revenueSettleDTO
+	if !api.BindJSON(c, &dto) {
+		return
+	}
+	if err := h.svc.Settle(c.Request.Context(), id, dto.Settled); err != nil {
+		api.Fail(c, err)
+		return
+	}
+	api.OK(c, nil)
+}
+
 func (h *RevenueHandler) parseQuery(c *gin.Context) (RevenueQueryDTO, bool) {
 	query := RevenueQueryDTO{
 		Keyword:       c.Query("keyword"),
@@ -133,6 +155,8 @@ func (h *RevenueHandler) parseQuery(c *gin.Context) (RevenueQueryDTO, bool) {
 		PaymentMethod: c.Query("paymentMethod"),
 		CustomerName:  c.Query("customerName"),
 		Campaign:      c.Query("campaign"),
+		Gift:          c.Query("gift"),
+		Settled:       c.Query("settled"),
 	}
 	if !web.Validate(web.Failer(c),
 		func() string { return web.MaxLen(query.Keyword, 64, "关键词最多 64 个字符") },
@@ -142,6 +166,8 @@ func (h *RevenueHandler) parseQuery(c *gin.Context) (RevenueQueryDTO, bool) {
 		func() string { return web.MaxLen(query.CustomerName, 100, "客户名最多 100 个字符") },
 		func() string { return web.MaxLen(query.Campaign, 64, "活动批次最多 64 个字符") },
 		func() string { return web.MaxLen(query.PaymentMethod, 32, "支付方式最多 32 个字符") },
+		func() string { return web.MaxLen(query.Gift, 8, "类型筛选不合法") },
+		func() string { return web.MaxLen(query.Settled, 8, "结算筛选不合法") },
 	) {
 		return query, false
 	}
@@ -180,7 +206,9 @@ func validateRevenue(c *gin.Context, dto RevenueCreateDTO) bool {
 			}
 			return ""
 		},
-		func() string { return digitsValid(dto.QuotaAmount, 10, 2, "发放额度最多 10 位整数、2 位小数") },
+		func() string {
+			return digitsValid(dto.QuotaAmount, 10, 2, "发放额度最多 10 位整数、2 位小数")
+		},
 		func() string { return web.MaxLen(dto.QuotaCurrency, 8, "币种最多 8 个字符") },
 		func() string {
 			if dto.ReceivedTime == nil || dto.ReceivedTime.IsZero() {

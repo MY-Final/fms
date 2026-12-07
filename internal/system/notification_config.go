@@ -113,6 +113,7 @@ var eventMetas = map[notify.Event]eventMeta{
 	notify.EventMedicalFollowUp:       {"复诊提醒", "就诊记录复诊日期进入提醒窗口"},
 	notify.EventCustomReminder:        {"自定义提醒", "用户或空间设置的定时/周期提醒"},
 	notify.EventSyncFailed:            {"同步失败", "站点收入/签到数据自动同步失败，需要检查 Token 或接口"},
+	notify.EventInventoryLow:          {"上游余额预警", "上游平台余额低于阈值，或按近期消耗速度可支撑天数不足"},
 }
 
 var eventOrder = []notify.Event{
@@ -125,6 +126,7 @@ var eventOrder = []notify.Event{
 	notify.EventMedicalFollowUp,
 	notify.EventCustomReminder,
 	notify.EventSyncFailed,
+	notify.EventInventoryLow,
 }
 
 type Settings struct {

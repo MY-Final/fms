@@ -621,6 +621,7 @@ func buildRevenueFromLog(tenantID int64, siteName string, it newAPILogItem, trad
 		TradeNo:       tnPtr,
 		Status:        "PAID",
 		Remark:        &rem,
+		SettledTime:   settledTimeFor(source),
 	}
 }
 

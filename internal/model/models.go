@@ -573,7 +573,9 @@ type SiteRevenue struct {
 	TradeNo       *string             `gorm:"column:trade_no"`
 	Status        string              `gorm:"column:status"`
 	Campaign      *string             `gorm:"column:campaign"`
-	Remark        *string             `gorm:"column:remark"`
+	// SettledTime 是渠道回款结算时间：NULL 表示待结算（兑换码等第三方渠道先记账后回款）。
+	SettledTime *time.Time `gorm:"column:settled_time"`
+	Remark      *string    `gorm:"column:remark"`
 }
 
 func (SiteRevenue) TableName() string { return "site_revenue" }
@@ -672,6 +674,23 @@ type RelayPlatformInventory struct {
 }
 
 func (RelayPlatformInventory) TableName() string { return "relay_platform_inventory" }
+
+// RelayDailySnapshot 是每日经营快照，按天固化收入/赠送/充值/运维成本/库存结存。
+type RelayDailySnapshot struct {
+	Base
+	TenantID         int64               `gorm:"column:tenant_id"`
+	SnapshotDate     time.Time           `gorm:"column:snapshot_date"`
+	RevenueCny       decimal.Decimal     `gorm:"column:revenue_cny"`
+	GrantCny         decimal.Decimal     `gorm:"column:grant_cny"`
+	RechargeCny      decimal.Decimal     `gorm:"column:recharge_cny"`
+	OpexCny          decimal.Decimal     `gorm:"column:opex_cny"`
+	InventoryCny     decimal.NullDecimal `gorm:"column:inventory_cny"`
+	OrderCount       int                 `gorm:"column:order_count"`
+	CustomerCount    int                 `gorm:"column:customer_count"`
+	NewCustomerCount int                 `gorm:"column:new_customer_count"`
+}
+
+func (RelayDailySnapshot) TableName() string { return "relay_daily_snapshot" }
 
 type MedicalMember struct {
 	Base

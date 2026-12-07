@@ -15,6 +15,8 @@ const (
 	EventMedicalFollowUp       Event = "MEDICAL_FOLLOW_UP"
 	EventCustomReminder        Event = "CUSTOM_REMINDER"
 	EventSyncFailed            Event = "SYNC_FAILED"
+	// EventInventoryLow 上游余额/库存低于阈值，或按消耗速度可支撑天数不足。
+	EventInventoryLow Event = "INVENTORY_LOW"
 )
 
 // Notifier 由通知服务实现；注册、改密只依赖这个接口，失败不影响主流程。
