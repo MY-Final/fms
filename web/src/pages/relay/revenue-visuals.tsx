@@ -558,6 +558,7 @@ export function RevenueDetailDialog({
             <PlatformBadge platform={item.siteName} />
             <SourceBadge source={item.source} />
             {grant && <Badge variant="warning">赠送额度</Badge>}
+            {!item.settled && <Badge variant="info">待结算</Badge>}
             <Badge variant={relayStatusTone(item.status)}>
               {revenueStatusLabels[item.status] ?? item.status}
             </Badge>
@@ -602,6 +603,16 @@ export function RevenueDetailDialog({
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">收款时间</dt>
                 <dd className="num text-foreground">{formatDateTime(item.receivedTime)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">回款结算</dt>
+                <dd className="num text-foreground">
+                  {item.settled
+                    ? item.settledTime
+                      ? formatDateTime(item.settledTime)
+                      : "已结算"
+                    : "待结算"}
+                </dd>
               </div>
               <div className="flex items-start justify-between gap-3">
                 <dt className="shrink-0 text-muted-foreground">交易单号</dt>

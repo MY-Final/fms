@@ -67,6 +67,9 @@ export const updateSiteRevenue = (id: string, payload: SiteRevenuePayload) =>
 export const deleteSiteRevenue = (id: string) =>
   api.delete<void>(`/relay/revenues/${id}`)
 
+export const settleSiteRevenue = (id: string, settled: boolean) =>
+  api.put<void>(`/relay/revenues/${id}/settle`, { settled })
+
 export const fetchSiteCheckinPage = (query: SiteCheckinQuery) =>
   api.get<PageResult<SiteCheckinVO>>('/relay/checkins', { params: query })
 

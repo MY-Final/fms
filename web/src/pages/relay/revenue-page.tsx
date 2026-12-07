@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  BadgeCheck,
   CircleDollarSign,
   MoreHorizontal,
   Pencil,
@@ -8,12 +9,13 @@ import {
   RefreshCw,
   SearchX,
   Trash2,
+  Undo2,
   X,
 } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
-import { deleteSiteRevenue, fetchRelayCampaigns, fetchSiteRevenuePage, fetchSiteRevenueSites, fetchSiteRevenueStats, syncSiteRevenues } from "@/api/relay"
+import { deleteSiteRevenue, fetchRelayCampaigns, fetchSiteRevenuePage, fetchSiteRevenueSites, fetchSiteRevenueStats, settleSiteRevenue, syncSiteRevenues } from "@/api/relay"
 import { DateRangePicker, type DateRangeValue } from "@/components/shared/date-range-picker"
 import { dateRangeFromUrl } from "@/lib/date-range"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -84,6 +86,7 @@ export function RevenuePage() {
   const [status, setStatus] = useState("")
   const [source, setSource] = useState("")
   const [gift, setGift] = useState("")
+  const [settled, setSettled] = useState("")
   const [siteName, setSiteName] = useState("")
   const [dateRange, setDateRange] = useState<DateRangeValue>(dateRangeFromUrl)
   const [page, setPage] = useState(1)
@@ -147,7 +150,7 @@ export function RevenuePage() {
     staleTime: 60_000,
   })
   const listQuery = useQuery({
-    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, gift, siteName, customerName, campaign, dateRange.from, dateRange.to],
+    queryKey: ["relay-revenues", page, size, debouncedKeyword, status, source, gift, settled, siteName, customerName, campaign, dateRange.from, dateRange.to],
     queryFn: () =>
       fetchSiteRevenuePage({
         current: page,
@@ -156,6 +159,7 @@ export function RevenuePage() {
         status: status || undefined,
         source: source || undefined,
         gift: gift || undefined,
+        settled: settled || undefined,
         siteName: siteName || undefined,
         customerName: customerName || undefined,
         campaign: campaign || undefined,
@@ -176,6 +180,14 @@ export function RevenuePage() {
     mutationFn: deleteSiteRevenue,
     onSuccess: () => {
       toast.success("收入记录已删除")
+      refresh()
+    },
+  })
+
+  const settleMutation = useMutation({
+    mutationFn: (input: { id: string; settled: boolean }) => settleSiteRevenue(input.id, input.settled),
+    onSuccess: (_data, input) => {
+      toast.success(input.settled ? "已标记为回款" : "已撤销回款标记")
       refresh()
     },
   })
@@ -227,6 +239,25 @@ export function RevenuePage() {
         records={analyticsQuery.data?.records ?? []}
         loading={analyticsQuery.isLoading}
       />
+
+      {(stats?.unsettledCount ?? 0) > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200/70 bg-sky-50/60 px-4 py-2.5 text-[12px] text-sky-900 dark:border-sky-500/25 dark:bg-sky-950/20 dark:text-sky-200">
+          <span>
+            有 <b className="num">{stats?.unsettledCount}</b> 笔渠道收入共{" "}
+            <b className="num">{formatMoney(stats?.unsettledAmount)}</b> 待结算（兑换码等先记账、后回款）
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setSettled("no")
+              setPage(1)
+            }}
+          >
+            只看待结算
+          </Button>
+        </div>
+      )}
 
       {(listQuery.isError || statsQuery.isError || analyticsQuery.isError || campaignsQuery.isError) && (
         <QueryErrorState
@@ -315,6 +346,22 @@ export function RevenuePage() {
               </SelectContent>
             </Select>
             <Select
+              value={settled || "all"}
+              onValueChange={(value) => {
+                setSettled(value === "all" ? "" : value)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="w-[130px]">
+                <SelectValue placeholder="全部结算" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部结算</SelectItem>
+                <SelectItem value="no">待结算</SelectItem>
+                <SelectItem value="yes">已结算</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
               value={status || "all"}
               onValueChange={(value) => {
                 setStatus(value === "all" ? "" : value)
@@ -390,6 +437,7 @@ export function RevenuePage() {
                 setCampaign("")
                 setSource("")
                 setGift("")
+                setSettled("")
                 setStatus("")
                 setSiteName("")
                 setDateRange({ preset: "all", from: "", to: "" })
@@ -414,7 +462,7 @@ export function RevenuePage() {
           <EmptyState
             icon={CircleDollarSign}
             title={
-              debouncedKeyword || status || source || gift || siteName || customerName || campaign
+              debouncedKeyword || status || source || gift || settled || siteName || customerName || campaign
                 ? "没有匹配的收入记录"
                 : "还没有站点收入记录"
             }
@@ -509,9 +557,12 @@ export function RevenuePage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={relayStatusTone(item.status)}>
-                          {revenueStatusLabels[item.status] ?? item.status}
-                        </Badge>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant={relayStatusTone(item.status)}>
+                            {revenueStatusLabels[item.status] ?? item.status}
+                          </Badge>
+                          {!item.settled && <Badge variant="info">待结算</Badge>}
+                        </div>
                       </TableCell>
                       <TableCell className="pr-4 text-right" onClick={(event) => event.stopPropagation()}>
                         <DropdownMenu>
@@ -529,6 +580,23 @@ export function RevenuePage() {
                                 }}
                               >
                                 <Pencil /> 编辑
+                              </DropdownMenuItem>
+                            )}
+                            {canEdit && (
+                              <DropdownMenuItem
+                                onSelect={() =>
+                                  settleMutation.mutate({ id: item.id, settled: !item.settled })
+                                }
+                              >
+                                {item.settled ? (
+                                  <>
+                                    <Undo2 /> 撤销回款标记
+                                  </>
+                                ) : (
+                                  <>
+                                    <BadgeCheck /> 标记已回款
+                                  </>
+                                )}
                               </DropdownMenuItem>
                             )}
                             {canDelete && (
@@ -565,6 +633,7 @@ export function RevenuePage() {
                         {revenueSourceLabels[item.source] ?? item.source}
                       </Badge>
                       {isQuotaGrant(item) && <Badge variant="warning">赠送</Badge>}
+                      {!item.settled && <Badge variant="info">待结算</Badge>}
                     </>
                   }
                   fields={[

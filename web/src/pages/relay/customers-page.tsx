@@ -171,6 +171,21 @@ export function CustomersPage() {
 
       <SummaryStrip loading={customersQuery.isLoading} items={summary} />
 
+      {!customersQuery.isLoading && data && (
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+          <span className="rounded-lg border border-border bg-card px-3 py-1.5">
+            近 30 天新增 <b className="num text-foreground">{data.newCustomers30d}</b> 位 · 复购率{" "}
+            <b className="num text-foreground">{data.repeatRate}%</b>（{data.recentCustomers} 位下单）
+            {data.silent60d > 0 && (
+              <>
+                {" "}
+                · 沉默 60 天+ <b className="num text-amber-600">{data.silent60d}</b> 位
+              </>
+            )}
+          </span>
+        </div>
+      )}
+
       {customersQuery.isError && (
         <QueryErrorState compact title="客户台账加载失败" onRetry={() => void customersQuery.refetch()} />
       )}

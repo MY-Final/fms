@@ -92,6 +92,8 @@ export interface SiteRevenueVO {
   tradeNo: string | null
   status: SiteRevenueStatus
   campaign: string | null
+  settled: boolean
+  settledTime: string | null
   remark: string | null
   createTime: string | null
   updateTime: string | null
@@ -103,6 +105,8 @@ export interface SiteRevenueStatsVO {
   pendingAmount: number
   pendingCount: number
   refundedAmount: number
+  unsettledAmount: number
+  unsettledCount: number
   totalCount: number
   lastReceivedTime: string | null
 }
@@ -133,6 +137,7 @@ export interface SiteRevenueQuery {
   campaign?: string
   paymentMethod?: string
   gift?: string
+  settled?: string
   fromDate?: string
   toDate?: string
 }
@@ -344,6 +349,10 @@ export interface InventorySummaryVO {
   platformCount: number
   configuredCount: number
   lowStockCount: number
+  dailyBurnCny: number
+  daysLeft: number
+  burnWindowDays: number
+  burnEstimated: boolean
 }
 
 export interface InventoryOverviewVO {
@@ -390,6 +399,10 @@ export interface CustomerPageVO {
   totalRevenue: number
   totalPending: number
   tags: string[]
+  newCustomers30d: number
+  silent60d: number
+  recentCustomers: number
+  repeatRate: number
 }
 
 export interface CustomerProfileVO {

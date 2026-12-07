@@ -916,6 +916,19 @@ export function BusinessDashboardPage() {
                   {invSummary?.lowStockCount} 个低库存预警
                 </span>
               )}
+              {(invSummary?.daysLeft ?? 0) > 0 && (
+                <span
+                  className={`num rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                    (invSummary?.daysLeft ?? 0) <= 7
+                      ? "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300"
+                      : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  }`}
+                >
+                  按日耗 {(invSummary?.dailyBurnCny ?? 0) > 0 ? formatMoney(Number(invSummary?.dailyBurnCny ?? 0)) : "—"} 可支撑{" "}
+                  {invSummary?.daysLeft?.toFixed(1)} 天
+                  {invSummary?.burnEstimated ? "（估算）" : ""}
+                </span>
+              )}
             </div>
             <Button
               size="sm"

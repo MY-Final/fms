@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
+  Clock,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -76,6 +77,28 @@ export function RelayInventoryPanel({ canEdit }: { canEdit: boolean }) {
                 <span className="num rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-muted dark:text-muted-foreground">
                   已盘点 {summary.configuredCount}/{summary.platformCount}
                 </span>
+                {summary.dailyBurnCny > 0 && (
+                  <span
+                    className="num rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-muted dark:text-muted-foreground"
+                    title={summary.burnEstimated ? "库存快照不足，按近 30 天充值节奏估算" : "按近 30 天真实消耗计算"}
+                  >
+                    日耗 {formatMoney(summary.dailyBurnCny)}
+                    {summary.burnEstimated ? "（估算）" : ""}
+                  </span>
+                )}
+                {summary.daysLeft > 0 && (
+                  <span
+                    className={`num inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                      summary.daysLeft <= 7
+                        ? "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300"
+                        : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    }`}
+                    title="按近期日均消耗估算的库存可支撑天数"
+                  >
+                    <Clock className="size-3" />
+                    可支撑 {summary.daysLeft.toFixed(1)} 天
+                  </span>
+                )}
                 {summary.lowStockCount > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
                     <AlertTriangle className="size-3" />
